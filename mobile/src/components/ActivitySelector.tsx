@@ -8,8 +8,8 @@ import type { Activity, SafetyLevel } from "@/types/mqtt";
 type Props = {
   selected: Activity;
   onSelect: (activity: Activity) => void;
-  /** Niveau évalué pour chaque activité : affiché en pastille sur chaque choix. */
-  levels: Record<Activity, SafetyLevel>;
+  /** Niveau évalué pour chaque activité : affiché en pastille. Sans ce prop, pas de pastille. */
+  levels?: Record<Activity, SafetyLevel>;
 };
 
 /**
@@ -34,7 +34,9 @@ export function ActivitySelector({ selected, onSelect, levels }: Props) {
           >
             <Ionicons name={info.icon} size={16} color={textColor} />
             <Text style={[styles.label, { color: textColor }]}>{info.label}</Text>
-            <View style={[styles.dot, { backgroundColor: getSafetyColors(levels[activity]).solid }]} />
+            {levels && (
+              <View style={[styles.dot, { backgroundColor: getSafetyColors(levels[activity]).solid }]} />
+            )}
           </Pressable>
         );
       })}

@@ -18,6 +18,27 @@ export function formatDuration(seconds: number): string {
   return `${hours} h ${String(minutes).padStart(2, "0")}`;
 }
 
+/** Temps écoulé lisible, ex. « à l'instant », « il y a 3 min », « il y a 2 h ». */
+export function formatAgo(seconds: number): string {
+  if (seconds < 60) return "à l'instant";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `il y a ${minutes} min`;
+  return `il y a ${Math.floor(minutes / 60)} h`;
+}
+
+/** Chrono « hh:mm:ss », ex. « 00:42:18 ». */
+export function formatClock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+}
+
+/** Nombre décimal à la française avec signe, ex. « -0,4 ». */
+export function formatSigned(value: number, decimals = 1): string {
+  const text = value.toFixed(decimals).replace(".", ",");
+  return value > 0 ? `+${text}` : text;
+}
+
 /** Distance en km avec une décimale et virgule, ex. « 6,4 km ». */
 export function formatDistance(km: number): string {
   return `${km.toFixed(1).replace(".", ",")} km`;

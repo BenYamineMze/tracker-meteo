@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ActivitySelector } from "@/components/ActivitySelector";
@@ -10,7 +11,7 @@ import { ACTIVITIES, activities } from "@/constants/activities";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useActivity } from "@/context/ActivityContext";
 import { evaluate, withRemoteAlert, type Evaluation } from "@/lib/safety";
-import { DEVICE_ID, mockState, mockStates, mockStatus, mockTelemetry } from "@/mocks";
+import { DEVICE_ID, mockState, mockStatus, mockTelemetry } from "@/mocks";
 import type { Activity, SafetyLevel } from "@/types/mqtt";
 
 /**
@@ -18,19 +19,21 @@ import type { Activity, SafetyLevel } from "@/types/mqtt";
  * Pour l'instant alimenté par les données simulées (src/mocks).
  */
 export default function HomeScreen() {
-  const { activity, setActivity } = useActivity();
+  const { activity, setActivity, profiles } = useActivity();
 
   // Plus tard, ces trois valeurs viendront des messages MQTT reçus.
+  // Pour tester un autre état : mockStates.orange ou mockStates.red.
   const telemetry = mockTelemetry;
-  const state = mockStates;
+  const state = mockState;
   const status = mockStatus;
 
-  // Évaluation des conditions pour CHAQUE activité (D9) ;
-  // une alerte distante (orage) s'applique à toutes.
+  // Évaluation des conditions pour CHAQUE activité (D9), avec les profils
+  // en vigueur (modifiables dans Réglages) ; une alerte distante (orage)
+  // s'applique à toutes.
   const evaluations = {} as Record<Activity, Evaluation>;
   const levels = {} as Record<Activity, SafetyLevel>;
   for (const a of ACTIVITIES) {
-    evaluations[a] = withRemoteAlert(evaluate(telemetry, activities[a].thresholds), state);
+    evaluations[a] = withRemoteAlert(evaluate(telemetry, profiles[a]), state);
     levels[a] = evaluations[a].level;
   }
 
@@ -47,7 +50,10 @@ export default function HomeScreen() {
           </View>
           <Text style={styles.hello}>Bonjour</Text>
         </View>
-        <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
+        {/* Ouvre la dernière alerte (pour l'instant : l'alerte simulée) */}
+        <Pressable onPress={() => router.push("/alerte")} accessibilityLabel="Alertes" hitSlop={8}>
+          <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
+        </Pressable>
       </View>
 
       <Text style={styles.title}>Prêt pour{"\n"}ta sortie ?</Text>
@@ -71,10 +77,10 @@ export default function HomeScreen() {
       */}
       <DeviceCard deviceId={DEVICE_ID} status={status} level={current.level} />
 
-      {/* Démarrer une sortie — l'action n'est pas encore branchée */}
+      {/* Démarrer une sortie — plus tard : publication de T7 `session` (start) */}
       <Pressable
         style={({ pressed }) => [styles.startButton, pressed && styles.pressed]}
-        onPress={() => {}}
+        onPress={() => router.push("/sortie")}
       >
         <View style={styles.startIcon}>
           <Ionicons name={activities[activity].icon} size={20} color={colors.textPrimary} />

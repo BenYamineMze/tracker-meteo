@@ -37,6 +37,18 @@ function check(value: number, bounds: Bounds): Check {
   return { level: "green", crossed: null };
 }
 
+/**
+ * Vérifie que les bornes sont dans un ordre cohérent :
+ * rouge bas < orange bas < orange haut < rouge haut (bornes absentes ignorées).
+ * Sinon, une valeur pourrait être à la fois « trop froide » et « trop chaude ».
+ */
+export function isValidBounds(bounds: Bounds): boolean {
+  const ordered = [bounds.red_below, bounds.orange_below, bounds.orange_above, bounds.red_above].filter(
+    (value): value is number => value !== undefined,
+  );
+  return ordered.every((value, i) => i === 0 || ordered[i - 1] < value);
+}
+
 export type Evaluation = {
   level: SafetyLevel;
   reasons: LevelReason[];
