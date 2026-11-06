@@ -113,12 +113,18 @@ Publié à chaque **changement** de niveau, pas en continu.
 ```json
 {
   "version": 3,
-  "temp_c":  { "orange_below": 2,  "red_below": -5, "orange_above": 30, "red_above": 35 },
-  "hum_pct": { "orange_above": 85, "red_above": 95 }
+  "activity": "fishing",
+  "temp_c":  { "orange_below": 5, "red_below": -5, "orange_above": 32, "red_above": 38 },
+  "hum_pct": { "orange_above": 95 }
 }
 ```
 
-`version` permet au boîtier de savoir s'il applique la dernière configuration. Les valeurs sont provisoires (voir *Questions ouvertes* dans `decisions.md`).
+- `activity` : `run` | `hike` | `fishing`. Chaque activité a son propre profil de seuils (décision D9). Quand l'utilisateur choisit une activité, l'app publie le profil correspondant ; le boîtier évalue alors les conditions pour cette activité.
+- `version` : permet au boîtier de savoir s'il applique la dernière configuration.
+- Une borne absente n'est pas contrôlée (ici, pas de rouge sur l'humidité pour la pêche).
+- Règle d'évaluation, identique dans l'app et le firmware : pour chaque grandeur, rouge si une borne rouge est franchie, sinon orange si une borne orange est franchie, sinon vert. Le niveau final est le plus grave des grandeurs.
+
+Les valeurs sont provisoires (voir *Questions ouvertes* dans `decisions.md`).
 
 ### T6 — `alert`
 

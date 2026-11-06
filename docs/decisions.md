@@ -59,6 +59,22 @@ Il est mis à jour à chaque décision importante.
 - **Côté app / serveur :** détection d'orage par la tendance de pression, ramenée au niveau de la mer grâce à l'altitude GPS. En cas d'alerte, envoi d'une commande « rouge » au boîtier et d'une notification.
 - **Pourquoi :** les LEDs fonctionnent même sans réseau. La pression baisse d'environ 12 hPa par 100 m de dénivelé : sans correction d'altitude, une montée serait confondue avec un orage.
 
+## D8 — Interface d'abord, avec des données simulées
+*Date : 06/11/2026*
+
+- **Choix :** les écrans de l'app sont construits avant le branchement MQTT, à partir de données simulées (`mobile/src/mocks`).
+- **Pourquoi :** séparer la difficulté « interface » de la difficulté « temps réel ». Les données simulées ont exactement la forme des messages du contrat (`mobile/src/types/mqtt.ts`) : le branchement MQTT remplacera la source des données sans modifier les écrans.
+- **Conséquence :** tout écart entre les mocks et le contrat est détecté par TypeScript à la compilation.
+
+## D9 — Seuils de sécurité propres à chaque activité
+*Date : 06/11/2026*
+
+- **Choix :** chaque activité (course, randonnée, pêche) a son propre profil de seuils. L'utilisateur choisit son activité sur l'écran d'accueil ; l'app évalue les conditions pour cette activité, et affiche aussi un aperçu pour les autres. Au choix d'une activité, l'app envoie le profil correspondant au boîtier (T5, retained, avec un champ `activity`) : les LEDs reflètent donc toujours l'activité en cours.
+- **Pourquoi :** les mêmes conditions n'ont pas le même risque selon l'activité. 4 °C conviennent à une course (effort intense, on se réchauffe) mais exposent au froid un pêcheur immobile pendant des heures ; 27 °C humides posent un risque de coup de chaleur en course, pas à la pêche.
+- **Alternative écartée :** un seul jeu de seuils commun : soit trop strict pour la course, soit trop permissif pour la pêche.
+- **Règle commune :** un orage (chute de pression) est **rouge pour toutes les activités**. Il est même particulièrement dangereux à la pêche (canne en carbone conductrice, bord de l'eau).
+- **Conséquence :** la même fonction d'évaluation (`mobile/src/lib/safety.ts`) sert de référence au firmware, qui devra donner les mêmes résultats avec les mêmes seuils.
+
 ---
 
 ## Questions ouvertes
@@ -66,4 +82,4 @@ Il est mis à jour à chaque décision importante.
 - **Rétention :** InfluxDB (avec Telegraf, peu de code) ou TimescaleDB (Postgres : sorties + mesures + traces dans une même base) ?
 - **Firmware :** Arduino (C++) ou MicroPython ?
 - **Simulation :** Wokwi dans VS Code (passerelle vers le broker local) ou script de faux boîtier ?
-- **Seuils vert / orange / rouge :** valeurs et sources à définir.
+- **Seuils vert / orange / rouge :** valeurs provisoires par activité dans `mobile/src/constants/activities.ts` ; sources à trouver pour les justifier.
