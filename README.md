@@ -1,0 +1,64 @@
+# Tracker Météo-Activité
+
+Application mobile connectée à un boîtier intelligent (ESP32), destinée aux sportifs d'extérieur (course, randonnée, pêche).
+Le boîtier mesure la météo locale en continu et affiche le niveau de sécurité sur des LEDs (vert, orange, rouge). L'application enregistre les sorties et alerte le sportif si les conditions deviennent dangereuses (orage détecté par une chute de pression, par exemple).
+
+Projet réalisé dans le cadre du module « Applications mobiles et connectées (IoT) » — M2 Développement Full Stack.
+
+## Architecture
+
+```
+Boîtier ESP32 (simulé) ──MQTT──▶ Broker Mosquitto ◀──MQTT/WebSocket──▶ App mobile (React Native / Expo)
+                                        │
+                                        ▼
+                               Base de séries temporelles
+```
+
+Le détail des flux et des topics MQTT est décrit dans [`docs/architecture.md`](docs/architecture.md).
+
+## Organisation du dépôt
+
+| Dossier | Contenu |
+|---|---|
+| `firmware/` | Code du boîtier ESP32 et projet de simulation (Wokwi) : lecture des capteurs, publication MQTT, pilotage des LEDs |
+| `mobile/` | Application React Native (Expo) : affichage temps réel, suivi des sorties, alertes |
+| `backend/` | Infrastructure Docker : broker MQTT Mosquitto, puis base de données et services associés |
+| `docs/` | Documentation technique : architecture, journal des décisions, dossier sécurité |
+
+## Démarrage
+
+### Prérequis
+
+- Docker Desktop
+
+### Lancer le broker MQTT
+
+```bash
+cd backend
+docker compose up -d
+```
+
+Le broker écoute sur deux ports :
+
+| Port | Protocole | Utilisé par |
+|---|---|---|
+| `1883` | MQTT (TCP) | Boîtier ESP32 |
+| `9001` | MQTT sur WebSocket | Application mobile |
+
+Afficher les logs du broker :
+
+```bash
+docker logs -f m2dfs-mosquitto
+```
+
+Arrêter le broker :
+
+```bash
+docker compose down
+```
+
+> ⚠️ La configuration actuelle est **non sécurisée** (accès anonyme, sans TLS). Elle est réservée au développement sur réseau local et sera durcie par la suite (voir `docs/decisions.md`, D3).
+
+## Documentation
+
+- [Journal des décisions](docs/decisions.md)
