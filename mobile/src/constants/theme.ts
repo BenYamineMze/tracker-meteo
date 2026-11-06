@@ -7,11 +7,12 @@
  */
 
 // ---------------------------------------------------------------------------
-// Niveaux de sécurité — mêmes valeurs que le champ `level` du contrat MQTT
-// (voir docs/architecture.md, topic T3 `state` et T4 `cmd/led`)
+// Niveaux de sécurité — le type vient du contrat MQTT (src/types/mqtt.ts)
 // ---------------------------------------------------------------------------
 
-export type SafetyLevel = "green" | "orange" | "red";
+import type { SafetyLevel } from "@/types/mqtt";
+
+export type { SafetyLevel };
 
 type SafetyColors = {
   /** Couleur pleine : pastille LED, icône, bordure */
