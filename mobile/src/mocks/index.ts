@@ -13,7 +13,6 @@ import type {
   Position,
   SessionEvent,
   Telemetry,
-  Thresholds,
 } from "@/types/mqtt";
 
 /** Identifiant du boîtier appairé. */
@@ -29,13 +28,20 @@ const DAY = 24 * HOUR;
 // Boîtier (T1, T2, T3, T5)
 // ---------------------------------------------------------------------------
 
-/** T1 — dernière mesure reçue. */
-export const mockTelemetry: Telemetry = {
-  ts: now - 3,
-  temp_c: 18.4,
-  hum_pct: 62,
-  press_hpa: 1013.2,
+/**
+ * T1 — scénarios de mesures, pour voir l'effet des profils d'activité (D9).
+ * - `cold`  : bon pour la course et la rando, trop froid pour la pêche.
+ * - `muggy` : chaud et humide, risqué pour la course, correct pour la pêche.
+ * - `mild`  : bon pour toutes les activités.
+ */
+export const mockTelemetryScenarios: Record<"cold" | "muggy" | "mild", Telemetry> = {
+  cold: { ts: now - 3, temp_c: 4.2, hum_pct: 78, press_hpa: 1013.2 },
+  muggy: { ts: now - 3, temp_c: 27.5, hum_pct: 84, press_hpa: 1009.8 },
+  mild: { ts: now - 3, temp_c: 18.4, hum_pct: 62, press_hpa: 1016.1 },
 };
+
+/** T1 — dernière mesure reçue (scénario affiché par défaut). */
+export const mockTelemetry: Telemetry = mockTelemetryScenarios.cold;
 
 /**
  * T1 — mesures de la dernière heure (une toutes les 5 min),
@@ -45,8 +51,8 @@ export const mockTelemetryHistory: Telemetry[] = Array.from(
   { length: 13 },
   (_, i) => ({
     ts: now - (12 - i) * 5 * MINUTE,
-    temp_c: 18 + i * 0.03,
-    hum_pct: 58 + Math.round(i * 0.3),
+    temp_c: 5 - i * 0.06,
+    hum_pct: 74 + Math.round(i * 0.3),
     press_hpa: Math.round((1013.6 - i * 0.035) * 10) / 10,
   }),
 );
@@ -81,12 +87,7 @@ export const mockStates: Record<"green" | "orange" | "red", DeviceState> = {
 /** T3 — état affiché par défaut. */
 export const mockState: DeviceState = mockStates.green;
 
-/** T5 — seuils provisoires (à sourcer, voir decisions.md). */
-export const mockThresholds: Thresholds = {
-  version: 3,
-  temp_c: { orange_below: 2, red_below: -5, orange_above: 30, red_above: 35 },
-  hum_pct: { orange_above: 85, red_above: 95 },
-};
+// T5 — les profils de seuils sont définis par activité dans src/constants/activities.ts.
 
 // ---------------------------------------------------------------------------
 // Alerte (T6)

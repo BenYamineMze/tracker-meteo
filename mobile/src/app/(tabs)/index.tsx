@@ -1,33 +1,44 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { ActivitySelector } from "@/components/ActivitySelector";
 import { DeviceCard } from "@/components/DeviceCard";
 import { MetricTile } from "@/components/MetricTile";
+import { Screen } from "@/components/Screen";
 import { StatusCard } from "@/components/StatusCard";
+import { ACTIVITIES, activities } from "@/constants/activities";
 import { colors, radius, spacing, typography } from "@/constants/theme";
-import { DEVICE_ID, mockState, mockStatus, mockTelemetry } from "@/mocks";
+import { useActivity } from "@/context/ActivityContext";
+import { evaluate, withRemoteAlert, type Evaluation } from "@/lib/safety";
+import { DEVICE_ID, mockState, mockStates, mockStatus, mockTelemetry } from "@/mocks";
+import type { Activity, SafetyLevel } from "@/types/mqtt";
 
 /**
- * Écran d'accueil : état de sécurité, mesures en temps réel, boîtier.
+ * Écran d'accueil : choix de l'activité, état de sécurité, mesures, boîtier.
  * Pour l'instant alimenté par les données simulées (src/mocks).
  */
 export default function HomeScreen() {
-  const insets = useSafeAreaInsets();
+  const { activity, setActivity } = useActivity();
 
   // Plus tard, ces trois valeurs viendront des messages MQTT reçus.
   const telemetry = mockTelemetry;
-  const state = mockState;
+  const state = mockStates;
   const status = mockStatus;
 
+  // Évaluation des conditions pour CHAQUE activité (D9) ;
+  // une alerte distante (orage) s'applique à toutes.
+  const evaluations = {} as Record<Activity, Evaluation>;
+  const levels = {} as Record<Activity, SafetyLevel>;
+  for (const a of ACTIVITIES) {
+    evaluations[a] = withRemoteAlert(evaluate(telemetry, activities[a].thresholds), state);
+    levels[a] = evaluations[a].level;
+  }
+
+  const current = evaluations[activity];
+  const activityLabel = activities[activity].label;
+
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.xl },
-      ]}
-    >
+    <Screen>
       {/* En-tête */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -41,7 +52,12 @@ export default function HomeScreen() {
 
       <Text style={styles.title}>Prêt pour{"\n"}ta sortie ?</Text>
 
-      <StatusCard state={state} />
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>Ton activité</Text>
+        <ActivitySelector selected={activity} onSelect={setActivity} levels={levels} />
+      </View>
+
+      <StatusCard evaluation={current} activityLabel={activityLabel} remote={state.source === "remote"} />
 
       <View style={styles.tiles}>
         <MetricTile label="Temp." icon="thermometer-outline" value={telemetry.temp_c} unit="°C" decimals={1} />
@@ -49,7 +65,11 @@ export default function HomeScreen() {
         <MetricTile label="Pression" icon="speedometer-outline" value={telemetry.press_hpa} unit="hPa" />
       </View>
 
-      <DeviceCard deviceId={DEVICE_ID} status={status} level={state.level} />
+      {/*
+        Le boîtier applique le profil de l'activité choisie (T5) : ses LEDs
+        affichent donc le même niveau que la carte d'état.
+      */}
+      <DeviceCard deviceId={DEVICE_ID} status={status} level={current.level} />
 
       {/* Démarrer une sortie — l'action n'est pas encore branchée */}
       <Pressable
@@ -57,23 +77,15 @@ export default function HomeScreen() {
         onPress={() => {}}
       >
         <View style={styles.startIcon}>
-          <Ionicons name="walk-outline" size={20} color={colors.textPrimary} />
+          <Ionicons name={activities[activity].icon} size={20} color={colors.textPrimary} />
         </View>
-        <Text style={styles.startText}>Démarrer une sortie</Text>
+        <Text style={styles.startText}>Démarrer : {activityLabel.toLowerCase()}</Text>
       </Pressable>
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    paddingHorizontal: spacing.lg,
-    gap: spacing.lg,
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -104,6 +116,13 @@ const styles = StyleSheet.create({
   title: {
     ...typography.title,
     color: colors.textPrimary,
+  },
+  section: {
+    gap: spacing.sm,
+  },
+  sectionLabel: {
+    ...typography.label,
+    color: colors.textSecondary,
   },
   tiles: {
     flexDirection: "row",

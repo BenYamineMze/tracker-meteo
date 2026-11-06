@@ -53,16 +53,17 @@ export type LedCommand = {
 };
 
 /** Bornes d'une grandeur. Une borne absente n'est pas contrôlée. */
-type Bounds = {
+export type Bounds = {
   orange_below?: number;
   red_below?: number;
   orange_above?: number;
   red_above?: number;
 };
 
-/** T5 — tracker/{id}/config/thresholds — retained. */
+/** T5 — tracker/{id}/config/thresholds — retained. Un profil par activité (D9). */
 export type Thresholds = {
   version: number;
+  activity: Activity;
   temp_c: Bounds;
   hum_pct: Bounds;
 };
