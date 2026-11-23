@@ -75,11 +75,20 @@ Il est mis à jour à chaque décision importante.
 - **Règle commune :** un orage (chute de pression) est **rouge pour toutes les activités**. Il est même particulièrement dangereux à la pêche (canne en carbone conductrice, bord de l'eau).
 - **Conséquence :** la même fonction d'évaluation (`mobile/src/lib/safety.ts`) sert de référence au firmware, qui devra donner les mêmes résultats avec les mêmes seuils.
 
+## D10 — Faux boîtier en Node.js avant le firmware Wokwi
+*Date : 23/11/2026*
+
+- **Choix :** un script Node.js (`firmware/simulator/`) joue le rôle du boîtier : il publie les mesures, l'état en ligne et la couleur des LEDs, applique les seuils et obéit aux commandes, en respectant le contrat MQTT.
+- **Pourquoi :** il se connecte directement au broker local (Wokwi dans le navigateur ne peut pas joindre `localhost`) ; il utilise la même bibliothèque `mqtt` que l'app ; il se pilote au clavier (orage, froid, chaleur, coupure) pour les tests et la démo.
+- **Alternative reportée :** firmware ESP32 dans Wokwi. Il reste un livrable à faire ; il reprendra le même contrat, donc aucun changement côté app.
+- **Points vérifiés :** Last Will publié par le broker sur coupure brutale ; arrêt propre annoncé par le boîtier lui-même ; doublons de commande (QoS 1) ignorés ; messages invalides ignorés sans plantage ; expiration des commandes.
+- **Limite :** le scénario « orage » fait baisser la pression environ 30 fois plus vite que dans la réalité, pour que l'alerte arrive en une minute pendant la démo.
+
 ---
 
 ## Questions ouvertes
 
 - **Rétention :** InfluxDB (avec Telegraf, peu de code) ou TimescaleDB (Postgres : sorties + mesures + traces dans une même base) ?
 - **Firmware :** Arduino (C++) ou MicroPython ?
-- **Simulation :** Wokwi dans VS Code (passerelle vers le broker local) ou script de faux boîtier ?
+- **Simulation :** faux boîtier Node.js en place (D10) ; le firmware Wokwi reste à faire.
 - **Seuils vert / orange / rouge :** valeurs provisoires par activité dans `mobile/src/constants/activities.ts` ; sources à trouver pour les justifier.

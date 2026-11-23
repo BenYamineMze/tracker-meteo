@@ -1,0 +1,58 @@
+# Faux boîtier (simulateur)
+
+Script Node.js qui joue le rôle du boîtier ESP32 en attendant le firmware Wokwi.
+Il respecte le contrat MQTT de [`docs/architecture.md`](../../docs/architecture.md) : l'app ne voit aucune différence avec un vrai boîtier.
+
+## Lancer
+
+Le broker doit tourner (`cd backend && docker compose up -d`).
+
+```bash
+cd firmware/simulator
+npm install      # la première fois seulement
+npm start
+```
+
+Touches disponibles pendant l'exécution :
+
+| Touche | Effet |
+|---|---|
+| `n` | Météo normale |
+| `f` | Froid (≈ 3 °C) |
+| `h` | Chaud et humide (≈ 28 °C, 88 %) |
+| `s` | Orage : chute de pression **accélérée** pour la démo |
+| `k` | Coupure brutale : le broker publie le Last Will (`online: false`) |
+| `q` / Ctrl+C | Arrêt propre : le boîtier annonce lui-même qu'il passe hors ligne |
+
+## Réglages
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `DEVICE_ID` | `box-01` | Identifiant du boîtier (dans tous les topics) |
+| `BROKER_URL` | `mqtt://localhost:1883` | Adresse du broker |
+| `INTERVAL_MS` | `5000` | Intervalle entre deux mesures |
+
+Exemple, un deuxième boîtier en parallèle : `DEVICE_ID=box-02 npm start`.
+
+## Observer les messages
+
+```bash
+docker exec -it m2dfs-mosquitto mosquitto_sub -t 'tracker/#' -v
+```
+
+Envoyer une commande au boîtier à la main :
+
+```bash
+docker exec m2dfs-mosquitto mosquitto_pub -t tracker/box-01/cmd/led -q 1 \
+  -m '{"id":"c-1","level":"red","reason":"storm","duration_s":30}'
+```
+
+## Organisation du code
+
+| Fichier | Rôle |
+|---|---|
+| `src/index.js` | Connexion MQTT, Last Will, réception des commandes et des seuils, boucle de mesure, clavier |
+| `src/weather.js` | Météo simulée (marche aléatoire + scénarios) — remplace les capteurs |
+| `src/safety.js` | Calcul du niveau (même règle que `mobile/src/lib/safety.ts`) et validation des messages reçus |
+| `src/display.js` | Affichage dans le terminal — remplace les LEDs |
+| `src/config.js` | Réglages et noms des topics |

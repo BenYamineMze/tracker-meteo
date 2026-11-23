@@ -1,0 +1,17 @@
+{
+  "name": "tracker-meteo-simulator",
+  "version": "0.1.0",
+  "description": "Faux boîtier ESP32 : publie des mesures météo simulées sur MQTT et obéit aux commandes de l'app",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "mqtt": "^5.16.1"
+  }
+}

@@ -59,6 +59,25 @@ docker compose down
 
 > ⚠️ La configuration actuelle est **non sécurisée** (accès anonyme, sans TLS). Elle est réservée au développement sur réseau local et sera durcie par la suite (voir `docs/decisions.md`, D3).
 
+### Lancer le faux boîtier
+
+Le broker doit tourner. Le simulateur publie des mesures toutes les 5 s et se pilote au clavier (voir [`firmware/simulator/README.md`](firmware/simulator/README.md)).
+
+```bash
+cd firmware/simulator
+npm install      # la première fois seulement
+npm start
+```
+
+### Lancer l'application mobile
+
+```bash
+cd mobile
+npx expo start
+```
+
 ## Documentation
 
+- [Architecture et contrat MQTT](docs/architecture.md)
 - [Journal des décisions](docs/decisions.md)
+- [Faux boîtier](firmware/simulator/README.md)
