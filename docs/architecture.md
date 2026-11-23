@@ -8,6 +8,7 @@
 | **Broker Mosquitto** | Distribue les messages entre tous les acteurs. Aucun acteur ne communique directement avec un autre. |
 | **App mobile** (React Native / Expo) | Affiche les mesures en temps réel, enregistre les sorties (départ, fin, trace GPS), détecte les orages (tendance de pression corrigée de l'altitude), alerte l'utilisateur, envoie commandes et seuils au boîtier. |
 | **Bridge → base** (à venir) | S'abonne aux topics et historise mesures, positions, sorties et alertes dans la base de séries temporelles. |
+| **App d'un proche** (même app, mode proche, ou version navigateur) | Suit un ou plusieurs sportifs grâce à leur code de partage : statut de la sortie, retard, distance de la maison, position (si autorisée), alertes et SOS. Lecture seule. |
 
 ```
                     telemetry / status / state
@@ -31,6 +32,16 @@ tracker/{deviceId}/{flux}
 
 Le téléphone est appairé à un boîtier : les flux publiés par l'app (position, sortie) utilisent le `deviceId` de ce boîtier.
 
+### Espace de partage avec les proches
+
+```
+share/{shareCode}/{flux}
+```
+
+- `share` : espace **séparé** de `tracker`. Un proche n'y lit qu'un **résumé** préparé par l'app du sportif ; il n'a jamais accès aux données brutes du boîtier ni aux commandes (moindre privilège, décision D13).
+- `{shareCode}` : code de partage aléatoire de l'utilisateur (ex. `K7Q2M9XA`), qu'il transmet à ses proches. Générer un nouveau code coupe l'accès de tous ceux qui suivaient l'ancien.
+- Le code n'est pas un mot de passe : tant que le broker est ouvert, un abonnement à `share/#` verrait tout. En séance 7, les ACL devront interdire cet abonnement générique et limiter chaque proche en lecture seule.
+
 ## 3. Liste des topics
 
 | # | Topic | Publié par | Abonnés | QoS | Retained | Rôle |
@@ -43,6 +54,8 @@ Le téléphone est appairé à un boîtier : les flux publiés par l'app (positi
 | T6 | `tracker/{id}/alert` | App (détection orage) | App, bridge | 1 | Non | Événement d'alerte de sécurité |
 | T7 | `tracker/{id}/session` | App | Bridge | 1 | Non | Début / fin d'une sortie |
 | T8 | `tracker/{id}/position` | App | Bridge | 0 | Non | Point GPS pendant une sortie (toutes les 10 s) |
+| T9 | `share/{code}/status` | App du sportif | Apps des proches | 1 | **Oui** | Résumé de la situation pour les proches |
+| T10 | `share/{code}/alert` | App du sportif | Apps des proches | 1 | Non | Alerte, SOS ou « tout va bien » relayé aux proches |
 
 ### Pourquoi ces QoS ?
 
@@ -54,7 +67,7 @@ Le téléphone est appairé à un boîtier : les flux publiés par l'app (positi
 
 Question à se poser : *un client qui se connecte maintenant doit-il recevoir immédiatement la dernière valeur ?*
 
-- **Oui** pour les **états** (T2, T3, T5) : l'app qui s'ouvre doit savoir tout de suite si le boîtier est en ligne et quelle couleur il affiche ; le boîtier qui redémarre doit retrouver ses seuils sans attendre que l'app les renvoie.
+- **Oui** pour les **états** (T2, T3, T5, T9) : l'app qui s'ouvre doit savoir tout de suite si le boîtier est en ligne et quelle couleur il affiche ; le boîtier qui redémarre doit retrouver ses seuils sans attendre que l'app les renvoie ; le proche qui ouvre l'app doit voir tout de suite où en est la sortie.
 - **Non** pour les **événements** et **mesures** (T1, T4, T6, T7, T8) : rejouer une vieille mesure, une vieille alerte ou une vieille commande au moment de la connexion serait trompeur, voire dangereux (un boîtier qui redémarre en rouge à cause d'une alerte d'hier). L'alerte en cours reste visible via l'état retained T3.
 
 ## 4. Format des messages
@@ -136,11 +149,15 @@ Les valeurs sont provisoires (voir *Questions ouvertes* dans `decisions.md`).
 }
 ```
 
+`type` vaut `storm` (orage détecté par l'app) ou `sos` (appel à l'aide déclenché par le sportif). Un SOS est aussi publié ici pour être historisé par le bridge.
+
 ### T7 — `session`
 
 ```json
-{ "event": "start", "session_id": "s-20261106-1", "ts": 1762437000, "activity": "run", "lat": 48.835, "lon": 2.439 }
+{ "event": "start", "session_id": "s-20261106-1", "ts": 1762437000, "activity": "run", "lat": 48.835, "lon": 2.439, "expected_return_ts": 1762443000 }
 ```
+
+`expected_return_ts` : heure de retour prévue, saisie au démarrage (facultative, `null` si non renseignée).
 
 ```json
 { "event": "end", "session_id": "s-20261106-1", "ts": 1762439538, "lat": 48.842, "lon": 2.451, "reason": "user" }
@@ -154,7 +171,54 @@ Les valeurs sont provisoires (voir *Questions ouvertes* dans `decisions.md`).
 { "session_id": "s-20261106-1", "ts": 1762437010, "lat": 48.8351, "lon": 2.4392, "alt_m": 52, "acc_m": 8 }
 ```
 
-`acc_m` : précision GPS ; un point trop imprécis peut être écarté de la trace.
+- `acc_m` : précision GPS en mètres ; un point moins précis que 30 m n'est ni gardé ni publié.
+- `alt_m` : altitude en mètres, ou `null` si le GPS ne la fournit pas (fréquent dans un navigateur). Sert à corriger la pression (D7, D16).
+- Un point environ toutes les 10 s, et seulement si l'on s'est déplacé d'au moins 10 m (toutes les 3 s en mode démo).
+
+### T9 — `share/{code}/status`
+
+Pendant une sortie :
+
+```json
+{
+  "ts": 1762438200,
+  "name": "Mze",
+  "active": true,
+  "session_id": "s-20261106-1",
+  "activity": "hike",
+  "started_ts": 1762437000,
+  "expected_return_ts": 1762443000,
+  "level": "orange",
+  "reasons": ["hum_high"],
+  "home": { "distance_km": 3.2, "eta_min": 38 },
+  "position": { "lat": 48.8402, "lon": 2.4553, "acc_m": 8, "ts": 1762438195 },
+  "position_policy": "alert"
+}
+```
+
+Hors sortie :
+
+```json
+{ "ts": 1762440000, "name": "Mze", "active": false }
+```
+
+- Publié à chaque changement **et** toutes les 30 s pendant une sortie : le `ts` sert de « signe de vie ». Si le proche ne reçoit plus rien, il voit depuis quand.
+- `home` : calculé par l'app du sportif (distance à vol d'oiseau × 1,3 pour les détours, divisée par la vitesse moyenne de la sortie). L'adresse de la maison n'est jamais publiée. `null` si la maison n'est pas renseignée.
+- `position` : présente seulement si le réglage le permet (D14) : `never` → toujours `null` ; `alert` → seulement après une alerte ou un SOS, jusqu'à la fin de la sortie ; `always` → pendant toute la sortie.
+- Le **retard** n'est pas publié : l'app du proche le calcule en comparant l'heure actuelle à `expected_return_ts`. Il est donc détecté même si le téléphone du sportif ne répond plus.
+
+### T10 — `share/{code}/alert`
+
+```json
+{
+  "id": "a-0008", "ts": 1762438300, "type": "sos", "level": "red",
+  "message": "Mze a déclenché un SOS",
+  "position": { "lat": 48.8402, "lon": 2.4553, "acc_m": 8, "ts": 1762438295 }
+}
+```
+
+- `type` : `storm` (alerte orage relayée), `sos` (appel à l'aide), `ok` (« Tout va bien », `level` vert).
+- `position` : selon le réglage (D14) ; en mode `alert`, elle est jointe automatiquement à toute alerte `storm` ou `sos`.
 
 ## 5. Scénarios
 
@@ -171,6 +235,14 @@ Les valeurs sont provisoires (voir *Questions ouvertes* dans `decisions.md`).
 3. L'app publie `alert` (historisé par le bridge) et `cmd/led` niveau rouge pour 30 min.
 4. Le boîtier passe au rouge et publie `state` avec `source: "remote"`.
 5. L'app affiche l'écran d'alerte plein écran et déclenche une notification locale.
+
+### Un proche suit une sortie
+
+1. Le sportif transmet son code de partage (ex. `K7Q2M9XA`) à un proche, qui le saisit dans l'onglet « Proches ».
+2. L'app du proche s'abonne à `share/K7Q2M9XA/#` et reçoit aussitôt le statut retained (T9).
+3. Le sportif démarre une randonnée avec retour prévu à 18 h 30 : le proche voit « Randonnée depuis 12 min · vert · à 4,1 km de la maison ».
+4. À 18 h 55, la sortie n'est pas terminée : l'app du proche affiche « En retard de 25 min », même si le téléphone du sportif ne répond plus.
+5. Un orage est détecté : le proche reçoit l'alerte (T10) avec la position, jointe automatiquement en mode « en cas d'alerte ».
 
 ### Le boîtier perd la connexion
 

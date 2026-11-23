@@ -9,6 +9,11 @@ export function formatShortDate(ts: number): string {
   });
 }
 
+/** Heure courte, ex. « 18:30 ». `ts` en secondes Unix. */
+export function formatTime(ts: number): string {
+  return new Date(ts * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+
 /** Durée lisible, ex. « 42 min » ou « 3 h 05 ». */
 export function formatDuration(seconds: number): string {
   const totalMinutes = Math.round(seconds / 60);

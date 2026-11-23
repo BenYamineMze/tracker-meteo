@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 
 import { DEVICE_ID, topicsFor } from "@/constants/mqtt";
 import { useMqtt } from "@/context/MqttContext";
+import { useSession } from "@/context/SessionContext";
 import { notify, setupNotifications } from "@/lib/notifications";
 import { analyzePressure } from "@/lib/pressure";
 import type { Alert, LedCommand } from "@/types/mqtt";
@@ -30,6 +31,7 @@ const RED_COMMAND_DURATION_S = 30 * 60;
  */
 export function StormWatch() {
   const { connection, history, lastAlert, publish, raiseAlert } = useMqtt();
+  const { positions } = useSession();
   // Heure de la dernière alerte émise par CE téléphone (garde-fou si le broker est lent).
   const lastRaisedRef = useRef(0);
 
@@ -41,7 +43,9 @@ export function StormWatch() {
   useEffect(() => {
     if (connection !== "connected") return;
 
-    const pressure = analyzePressure(history, []);
+    // Pendant une sortie, la pression est corrigée de l'altitude GPS : une montée
+    // ne déclenche pas de fausse alerte. Hors sortie, on garde la pression brute.
+    const pressure = analyzePressure(history, positions);
     if (pressure.level !== "red") return;
 
     // Anti-répétition : on tient compte de la dernière alerte connue, qu'elle vienne

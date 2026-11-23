@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MetricTile } from "@/components/MetricTile";
 import { SessionRow } from "@/components/SessionRow";
 import { colors, radius, spacing, typography } from "@/constants/theme";
+import { useSession } from "@/context/SessionContext";
 import { mockHistory } from "@/mocks";
 
 type Period = "week" | "month" | "all";
@@ -32,7 +33,10 @@ export default function HistoriqueScreen() {
   // Filtre : ne garder que les sorties commencées dans la période choisie.
   const days = periodDays[period];
   const since = days === null ? 0 : openedAt - days * 24 * 3600;
-  const sessions = mockHistory.filter((session) => session.start_ts >= since);
+  // Sorties réelles terminées depuis l'ouverture de l'app, puis exemples simulés.
+  // Quand la base de données sera en place, cette liste viendra du back-end.
+  const { finished } = useSession();
+  const sessions = [...finished, ...mockHistory].filter((session) => session.start_ts >= since);
 
   const totalKm = sessions.reduce((sum, session) => sum + session.distance_km, 0);
 

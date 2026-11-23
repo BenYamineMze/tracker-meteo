@@ -12,6 +12,7 @@ import { DEVICE_ID } from "@/constants/mqtt";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useActivity } from "@/context/ActivityContext";
 import { useMqtt } from "@/context/MqttContext";
+import { useSession } from "@/context/SessionContext";
 import { useNow } from "@/hooks/useNow";
 import { formatAgo } from "@/lib/format";
 import { evaluate, withRemoteAlert, type Evaluation } from "@/lib/safety";
@@ -23,6 +24,7 @@ import type { Activity, SafetyLevel } from "@/types/mqtt";
  */
 export default function HomeScreen() {
   const { activity, setActivity, profiles } = useActivity();
+  const { session } = useSession();
   const { connection, telemetry, status, deviceState } = useMqtt();
   const now = useNow();
 
@@ -102,15 +104,23 @@ export default function HomeScreen() {
         level={deviceState?.level ?? null}
       />
 
-      {/* Démarrer une sortie — plus tard : publication de T7 `session` (start) */}
+      {/* Sortie en cours : on y retourne. Sinon : préparation d'une nouvelle sortie. */}
       <Pressable
         style={({ pressed }) => [styles.startButton, pressed && styles.pressed]}
-        onPress={() => router.push("/sortie")}
+        onPress={() => router.push(session !== null ? "/sortie" : "/demarrer")}
       >
         <View style={styles.startIcon}>
-          <Ionicons name={activities[activity].icon} size={20} color={colors.textPrimary} />
+          <Ionicons
+            name={activities[session?.activity ?? activity].icon}
+            size={20}
+            color={colors.textPrimary}
+          />
         </View>
-        <Text style={styles.startText}>Démarrer : {activityLabel.toLowerCase()}</Text>
+        <Text style={styles.startText}>
+          {session !== null
+            ? `Reprendre : ${activities[session.activity].label.toLowerCase()} en cours`
+            : `Démarrer : ${activityLabel.toLowerCase()}`}
+        </Text>
       </Pressable>
     </Screen>
   );

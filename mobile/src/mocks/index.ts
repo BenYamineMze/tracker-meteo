@@ -115,6 +115,7 @@ export const mockSessionStart: SessionEvent = {
   activity: "run",
   lat: 48.8351,
   lon: 2.4392,
+  expected_return_ts: now + 30 * MINUTE,
 };
 
 /** T8 — trace GPS de la sortie en cours (bois de Vincennes). */

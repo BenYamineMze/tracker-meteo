@@ -32,6 +32,12 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Ta position sert à tracer tes sorties, à estimer ton temps de retour et, si tu l'autorises, à la partager avec tes proches en cas d'alerte."
+        }
       ]
     ],
     "experiments": {

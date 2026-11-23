@@ -93,6 +93,8 @@ export type SessionEvent =
       activity: Activity;
       lat: number;
       lon: number;
+      /** Heure de retour prévue (secondes Unix), ou null si non renseignée. */
+      expected_return_ts: number | null;
     }
   | {
       event: "end";
@@ -110,7 +112,8 @@ export type Position = {
   ts: number;
   lat: number;
   lon: number;
-  alt_m: number;
+  /** Altitude en mètres, ou null si le GPS ne la fournit pas (fréquent dans un navigateur). */
+  alt_m: number | null;
   /** Précision GPS en mètres. */
   acc_m: number;
 };

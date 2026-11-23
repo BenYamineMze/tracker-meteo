@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, getSafetyColors, radius, spacing, typography } from "@/constants/theme";
 import { useMqtt } from "@/context/MqttContext";
+import { useSession } from "@/context/SessionContext";
 import { useNow } from "@/hooks/useNow";
 import { formatAgo } from "@/lib/format";
 import { mockAlert } from "@/mocks";
@@ -22,6 +23,7 @@ export default function AlerteScreen() {
   const insets = useSafeAreaInsets();
   const now = useNow(5_000); // « il y a X s » : une mise à jour toutes les 5 s suffit
   const { lastAlert, deviceState } = useMqtt();
+  const { session, end } = useSession();
 
   const isExample = lastAlert === null;
   const alert = lastAlert ?? mockAlert;
@@ -75,18 +77,25 @@ export default function AlerteScreen() {
       </View>
 
       <View style={styles.actions}>
-        {/* Plus tard : publication de T7 `session` (end, reason: "alert") */}
-        <Pressable
-          style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-          onPress={() => router.dismissTo("/")}
-        >
-          <Text style={styles.primaryText}>Terminer la sortie</Text>
-        </Pressable>
+        {/* Publie la fin de sortie (T7, reason: "alert") : la sortie est notée comme interrompue. */}
+        {session !== null && (
+          <Pressable
+            style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
+            onPress={() => {
+              end("alert");
+              router.dismissTo("/");
+            }}
+          >
+            <Text style={styles.primaryText}>Terminer la sortie</Text>
+          </Pressable>
+        )}
         <Pressable
           style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
           onPress={() => router.back()}
         >
-          <Text style={styles.secondaryText}>J&apos;ai compris, continuer</Text>
+          <Text style={styles.secondaryText}>
+            {session !== null ? "J'ai compris, continuer" : "Fermer"}
+          </Text>
         </Pressable>
       </View>
     </View>

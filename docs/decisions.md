@@ -105,6 +105,53 @@ Il est mis à jour à chaque décision importante.
 - **Règle d'état du boîtier affinée :** une commande au moins aussi grave que le calcul local devient la source de la couleur (`remote`), et les causes sont fusionnées en cas d'égalité (« orage + humidité »). Avec une comparaison stricte, la cause affichée alternait à chaque mesure.
 - **Vérifié de bout en bout** avec le faux boîtier en scénario orage : alerte publiée une seule fois, commande rouge appliquée par le boîtier, écran d'alerte ouvert automatiquement avec les vraies valeurs.
 
+## D13 — Suivi par les proches, dans la même app
+*Date : 23/11/2026*
+
+- **Choix :** une seule app avec deux rôles. Chaque utilisateur peut être **sportif** (il partage sa sortie) et **proche** (il suit d'autres personnes), y compris **mutuellement** entre deux utilisateurs de l'app. Un proche sans boîtier peut aussi suivre quelqu'un depuis la **version navigateur** de l'app, sans rien installer.
+- **Mise en relation par code de partage :** chaque utilisateur a un code aléatoire (ex. `K7Q2-M9XA`) qu'il transmet à ses proches. Le proche saisit ce code pour suivre la personne. Pour retirer l'accès à tout le monde, l'utilisateur génère un nouveau code.
+- **Topics dédiés au partage :** l'app du sportif publie un résumé dans `share/{code}/...`, séparé des topics du boîtier (`tracker/{id}/...`). Le proche ne lit **que** ce résumé, jamais les données brutes du boîtier, et ne peut rien piloter (principe du moindre privilège).
+- **Ce que voit le proche :** activité en cours et depuis quand, niveau de sécurité, fraîcheur des nouvelles, heure de retour prévue et retard éventuel, distance et temps estimé jusqu'à la maison, position (selon D14), alertes et SOS.
+- **Alternative écartée :** une app ou une page séparée pour les proches : deux bases de code à maintenir pour un gain nul, puisque la version navigateur d'Expo couvre le cas « proche sans l'app ».
+
+## D14 — Partage de la position choisi par l'utilisateur
+*Date : 23/11/2026*
+
+- **Choix :** un réglage à trois valeurs : **jamais**, **en cas d'alerte** (valeur par défaut), **pendant toute la sortie**. En mode « en cas d'alerte », la position est envoyée automatiquement aux proches dès qu'une alerte (orage ou SOS) est déclenchée, puis jusqu'à la fin de la sortie.
+- **Pourquoi :** la position est une donnée personnelle ; le partage doit être un choix explicite de la personne (consentement, RGPD). La valeur par défaut protège la vie privée en temps normal tout en garantissant que les proches savent où chercher en cas de problème.
+- **Minimisation :** aucune position n'est publiée en dehors d'une sortie. L'**adresse de la maison ne quitte jamais le téléphone** : l'app calcule elle-même la distance et le temps de retour et ne publie que ces résultats.
+
+## D15 — Périmètre complet du suivi par les proches
+*Date : 23/11/2026*
+
+- **Choix :** toutes les priorités sont retenues :
+  1. statut de sortie partagé, alertes relayées avec position ;
+  2. heure de retour prévue (le proche voit le retard), distance et temps pour rentrer ;
+  3. bouton **SOS** et bouton **« Tout va bien »**.
+- **Pourquoi :** du temps de travail est disponible en dehors des cours.
+- **Ordre :** la sortie réelle (GPS, début et fin) d'abord, car le suivi partage ses données ; puis le suivi par les proches ; puis l'historisation en base ; Wokwi dès que l'outil du cours est prêt.
+- **Hors périmètre, documenté comme évolution :** les notifications aux proches quand leur app est fermée. Elles demandent des notifications push envoyées par un serveur (development build + service côté back-end).
+- **Retard détecté chez le proche :** c'est l'app du proche qui compare l'heure actuelle à l'heure de retour prévue. Le retard est donc signalé même si le téléphone du sportif est éteint ou sans réseau.
+
+## D16 — Sortie réelle : GPS, mode démo et maison locale
+*Date : 23/11/2026*
+
+- **Choix :** une sortie se prépare dans une feuille « Nouvelle sortie » (activité, heure de retour prévue), puis l'app suit la position avec `expo-location`, publie le début et la fin (T7, QoS 1) et chaque point (T8, QoS 0). La logique est dans `mobile/src/context/SessionContext.tsx`.
+- **Deux sources de position, même format :** le GPS du téléphone, ou un **parcours de démo** (boucle de 2,6 km rejouée à environ 9 km/h) pour la présentation en salle et les tests dans le navigateur. Le reste de l'app ne sait pas d'où vient la position.
+- **Maison et réglages stockés sur le téléphone** (`AsyncStorage`) : ils survivent au redémarrage et ne sont jamais publiés (D14).
+- **Retour :** l'écran Sortie affiche le temps restant avant l'heure prévue, puis le retard ; la distance à vol d'oiseau jusqu'à la maison et un temps estimé (× 1,3 pour les détours, vitesse mesurée ou vitesse type de l'activité).
+- **Pression corrigée de l'altitude** pendant la sortie (écran Sortie et surveillance d'orage). L'altitude est lissée sur une minute, et la même correction est appliquée à toute la série : mélanger pressions brutes et corrigées créerait un faux saut de plusieurs hPa.
+- **Limites :** le GPS ne fonctionne qu'app ouverte et écran allumé dans Expo Go (le suivi en arrière-plan demande un development build) ; l'altitude GPS est imprécise (± 10 m environ, soit ± 1,2 hPa) ; les sorties terminées ne sont gardées qu'en mémoire en attendant la base de données.
+- **Vérifié** dans la version web en mode démo : maison et mode conservés après rechargement, début de sortie publié avec l'heure de retour, 14 positions publiées en 40 s, fin publiée, sortie ajoutée à l'historique.
+
+## D17 — Le faux boîtier s'arrête s'il détecte un doublon d'identifiant
+*Date : 23/11/2026*
+
+- **Constat :** à deux reprises, deux faux boîtiers ont tourné avec le même identifiant. Le broker les déconnecte à tour de rôle (« session taken over ») ; leurs mesures arrivent mélangées dans l'app, la tendance de pression n'a plus de sens et une fausse alerte orage a été déclenchée.
+- **Choix :** si sa connexion tombe moins de 5 s après avoir été acceptée, 3 fois en 30 s, le faux boîtier s'arrête avec un message expliquant le conflit et comment le résoudre (`DEVICE_ID=box-02`).
+- **Vérifié** avec deux boîtiers de test sur un identifiant dédié : le premier s'arrête en 2 s, le second continue normalement.
+- **À retenir pour le vrai boîtier :** chaque boîtier doit avoir un identifiant unique ; en séance 7, l'authentification par boîtier l'imposera.
+
 ---
 
 ## Questions ouvertes

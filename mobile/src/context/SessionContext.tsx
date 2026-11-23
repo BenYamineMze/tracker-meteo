@@ -1,0 +1,230 @@
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+
+import { DEVICE_ID, topicsFor } from "@/constants/mqtt";
+import { useActivity } from "@/context/ActivityContext";
+import { useMqtt } from "@/context/MqttContext";
+import { formatTime } from "@/lib/format";
+import { MAX_ACCURACY_M, trackDistanceKm, type LatLon } from "@/lib/geo";
+import { getCurrentFix, startTracking, type Fix, type LocationMode, type StopTracking } from "@/lib/location";
+import { worstLevel } from "@/lib/safety";
+import { loadJson, saveJson } from "@/lib/storage";
+import type { SessionSummary } from "@/types/history";
+import type { Activity, Position, SafetyLevel, SessionEvent } from "@/types/mqtt";
+
+/** Sortie en cours. */
+export type ActiveSession = {
+  session_id: string;
+  activity: Activity;
+  started_ts: number;
+  /** Heure de retour prévue (secondes Unix), ou null. */
+  expected_return_ts: number | null;
+};
+
+type SessionContextValue = {
+  /** Sortie en cours, ou null. */
+  session: ActiveSession | null;
+  /** Points de la sortie en cours (déjà filtrés : précision suffisante). */
+  positions: Position[];
+  /** Démarre une sortie. Peut échouer (position refusée) : l'erreur est renvoyée à l'écran. */
+  start: (expectedReturnTs: number | null) => Promise<void>;
+  /** Termine la sortie : `user` (normal) ou `alert` (interrompue par une alerte). */
+  end: (reason: "user" | "alert") => void;
+  /** Sorties terminées depuis l'ouverture de l'app (en attendant la base de données). */
+  finished: SessionSummary[];
+  /** Source de position : vrai GPS ou parcours de démo. */
+  locationMode: LocationMode;
+  setLocationMode: (mode: LocationMode) => void;
+  /** Position de la maison, gardée uniquement sur ce téléphone (D14). */
+  home: LatLon | null;
+  setHome: (home: LatLon | null) => void;
+  /** Enregistre la position actuelle comme maison. */
+  setHomeHere: () => Promise<void>;
+};
+
+const SessionContext = createContext<SessionContextValue | null>(null);
+
+const nowTs = () => Math.floor(Date.now() / 1000);
+
+/**
+ * Gère la sortie en cours : début, suivi de position, fin.
+ *
+ * Messages publiés (contrat MQTT) :
+ *   - T7 `session` au début et à la fin (QoS 1 : ils ne doivent pas se perdre) ;
+ *   - T8 `position` à chaque point (QoS 0 : un point perdu est remplacé 10 s plus tard).
+ */
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const { activity } = useActivity();
+  const { publish, telemetry, deviceState, lastAlert } = useMqtt();
+
+  const [session, setSession] = useState<ActiveSession | null>(null);
+  const [positions, setPositions] = useState<Position[]>([]);
+  const [finished, setFinished] = useState<SessionSummary[]>([]);
+  const [locationMode, setLocationModeState] = useState<LocationMode>("gps");
+  const [home, setHomeState] = useState<LatLon | null>(null);
+
+  // Les fonctions de suivi sont appelées longtemps après leur création :
+  // les refs leur donnent toujours la valeur ACTUELLE (un état capturé serait périmé).
+  const sessionRef = useRef<ActiveSession | null>(null);
+  const positionsRef = useRef<Position[]>([]);
+  const stopRef = useRef<StopTracking | null>(null);
+  // Statistiques de la sortie, pour le résumé de fin.
+  const maxLevelRef = useRef<SafetyLevel>("green");
+  const tempRef = useRef({ sum: 0, count: 0 });
+
+  const topics = topicsFor(DEVICE_ID);
+
+  // Réglages enregistrés sur le téléphone : relus au démarrage de l'app.
+  useEffect(() => {
+    loadJson<LocationMode>("locationMode", "gps").then(setLocationModeState);
+    loadJson<LatLon | null>("home", null).then(setHomeState);
+  }, []);
+
+  // Pendant la sortie : on retient le niveau le plus grave atteint et la température moyenne.
+  useEffect(() => {
+    if (sessionRef.current && deviceState) {
+      maxLevelRef.current = worstLevel(maxLevelRef.current, deviceState.level);
+    }
+  }, [deviceState]);
+  useEffect(() => {
+    if (sessionRef.current && lastAlert) {
+      maxLevelRef.current = worstLevel(maxLevelRef.current, lastAlert.level);
+    }
+  }, [lastAlert]);
+  useEffect(() => {
+    if (sessionRef.current && telemetry) {
+      tempRef.current = { sum: tempRef.current.sum + telemetry.temp_c, count: tempRef.current.count + 1 };
+    }
+  }, [telemetry]);
+
+  // Si l'app se ferme pendant une sortie, on arrête proprement le suivi de position.
+  useEffect(() => () => stopRef.current?.(), []);
+
+  /** Nouveau point de position : on le garde s'il est assez précis, et on le publie. */
+  const addFix = (fix: Fix) => {
+    const current = sessionRef.current;
+    if (!current || fix.acc_m > MAX_ACCURACY_M) return;
+    const position: Position = { session_id: current.session_id, ...fix };
+    positionsRef.current = [...positionsRef.current, position];
+    setPositions(positionsRef.current);
+    publish(topics.position, position, { qos: 0, retain: false });
+  };
+
+  const start = async (expectedReturnTs: number | null) => {
+    if (sessionRef.current) return;
+
+    // Première position : si elle est refusée, l'erreur remonte à l'écran et rien ne démarre.
+    const first = await getCurrentFix(locationMode, home ?? undefined);
+
+    const ts = nowTs();
+    const newSession: ActiveSession = {
+      session_id: `s-${ts}`,
+      activity,
+      started_ts: ts,
+      expected_return_ts: expectedReturnTs,
+    };
+    sessionRef.current = newSession;
+    positionsRef.current = [];
+    maxLevelRef.current = deviceState?.level ?? "green";
+    tempRef.current = { sum: 0, count: 0 };
+    setSession(newSession);
+    setPositions([]);
+
+    const startEvent: SessionEvent = {
+      event: "start",
+      session_id: newSession.session_id,
+      ts,
+      activity,
+      lat: first.lat,
+      lon: first.lon,
+      expected_return_ts: expectedReturnTs,
+    };
+    publish(topics.session, startEvent, { qos: 1, retain: false });
+
+    addFix(first);
+    stopRef.current = await startTracking(locationMode, addFix, home ?? undefined);
+  };
+
+  const end = (reason: "user" | "alert") => {
+    const current = sessionRef.current;
+    if (!current) return;
+
+    stopRef.current?.();
+    stopRef.current = null;
+
+    const ts = nowTs();
+    const track = positionsRef.current;
+    const last = track[track.length - 1];
+    const endEvent: SessionEvent = {
+      event: "end",
+      session_id: current.session_id,
+      ts,
+      lat: last?.lat ?? 0,
+      lon: last?.lon ?? 0,
+      reason,
+    };
+    publish(topics.session, endEvent, { qos: 1, retain: false });
+
+    // Résumé gardé en mémoire pour l'onglet Historique (la base de données viendra ensuite).
+    const { sum, count } = tempRef.current;
+    const summary: SessionSummary = {
+      session_id: current.session_id,
+      activity: current.activity,
+      place: `Départ à ${formatTime(current.started_ts)}`,
+      start_ts: current.started_ts,
+      end_ts: ts,
+      distance_km: Math.round(trackDistanceKm(track) * 10) / 10,
+      avg_temp_c: count > 0 ? sum / count : (telemetry?.temp_c ?? 0),
+      max_level: maxLevelRef.current,
+      end_reason: reason,
+    };
+    setFinished((previous) => [summary, ...previous]);
+
+    sessionRef.current = null;
+    positionsRef.current = [];
+    setSession(null);
+    setPositions([]);
+  };
+
+  const setLocationMode = (mode: LocationMode) => {
+    setLocationModeState(mode);
+    saveJson("locationMode", mode);
+  };
+
+  const setHome = (value: LatLon | null) => {
+    setHomeState(value);
+    saveJson("home", value);
+  };
+
+  const setHomeHere = async () => {
+    const fix = await getCurrentFix(locationMode);
+    setHome({ lat: fix.lat, lon: fix.lon });
+  };
+
+  return (
+    <SessionContext.Provider
+      value={{
+        session,
+        positions,
+        start,
+        end,
+        finished,
+        locationMode,
+        setLocationMode,
+        home,
+        setHome,
+        setHomeHere,
+      }}
+    >
+      {children}
+    </SessionContext.Provider>
+  );
+}
+
+/** Lit la sortie en cours. À utiliser dans un écran sous `SessionProvider`. */
+export function useSession(): SessionContextValue {
+  const value = useContext(SessionContext);
+  if (value === null) {
+    throw new Error("useSession doit être utilisé à l'intérieur de <SessionProvider>");
+  }
+  return value;
+}

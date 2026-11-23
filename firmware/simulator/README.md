@@ -35,6 +35,8 @@ Touches disponibles pendant l'exécution :
 
 Exemple, un deuxième boîtier en parallèle : `DEVICE_ID=box-02 npm start`.
 
+> ⚠️ **Jamais deux boîtiers avec le même identifiant.** Le broker les déconnecterait à tour de rôle et l'app recevrait leurs mesures mélangées (fausses tendances, fausses alertes). Le faux boîtier détecte ce conflit et s'arrête avec un message (décision D17).
+
 ## Observer les messages
 
 ```bash

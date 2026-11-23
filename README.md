@@ -88,4 +88,5 @@ L'adresse utilisée et l'état de la connexion sont visibles dans l'onglet Régl
 
 - [Architecture et contrat MQTT](docs/architecture.md)
 - [Journal des décisions](docs/decisions.md)
+- [Plan de développement](docs/plan.md)
 - [Faux boîtier](firmware/simulator/README.md)

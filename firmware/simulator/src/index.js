@@ -106,6 +106,37 @@ client.on("connect", () => {
 });
 
 client.on("reconnect", () => warn("Broker injoignable, nouvelle tentative…"));
+
+// Détection d'un DOUBLON d'identifiant.
+// Si un autre boîtier se connecte avec le même identifiant, le broker me
+// déconnecte (« session taken over »), je me reconnecte et c'est lui qui est
+// éjecté, et ainsi de suite toutes les 2 s. Les deux boîtiers publient alors
+// leurs mesures en alternance sur les mêmes topics : l'app reçoit un mélange
+// sans aucun sens (fausses tendances de pression, fausses alertes).
+// Une connexion qui tombe quelques secondes après avoir été acceptée, plusieurs
+// fois de suite, trahit ce conflit : je préfère m'arrêter en le signalant.
+let connectedAt = 0;
+const quickDrops = [];
+client.on("connect", () => {
+  connectedAt = Date.now();
+});
+client.on("close", () => {
+  if (connectedAt === 0) return;
+  const lasted = Date.now() - connectedAt;
+  connectedAt = 0;
+  if (lasted > 5000) return; // connexion restée stable : coupure réseau ordinaire
+  const now = Date.now();
+  quickDrops.push(now);
+  while (quickDrops.length > 0 && now - quickDrops[0] > 30_000) quickDrops.shift();
+  if (quickDrops.length >= 3) {
+    warn(
+      `Un autre boîtier semble utiliser l'identifiant « ${DEVICE_ID} » (connexion reprise 3 fois en 30 s). ` +
+        `Arrête l'autre faux boîtier, ou lance celui-ci avec un autre identifiant : DEVICE_ID=box-02 npm start`,
+    );
+    if (process.stdin.isTTY) process.stdin.setRawMode(false);
+    process.exit(2);
+  }
+});
 client.on("offline", () => warn("Hors ligne : les LEDs continuent avec le calcul local"));
 client.on("error", (error) => warn(`Erreur MQTT : ${error.message}`));
 

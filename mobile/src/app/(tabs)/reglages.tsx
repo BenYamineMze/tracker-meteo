@@ -11,6 +11,7 @@ import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useActivity } from "@/context/ActivityContext";
 import { DEVICE_ID } from "@/constants/mqtt";
 import { useMqtt, type Connection } from "@/context/MqttContext";
+import { useSession } from "@/context/SessionContext";
 import type { Activity } from "@/types/mqtt";
 
 /**
@@ -20,9 +21,20 @@ import type { Activity } from "@/types/mqtt";
 export default function ReglagesScreen() {
   const { activity, profiles, updateProfile, resetProfile } = useActivity();
   const { brokerUrl, connection } = useMqtt();
+  const { home, setHome, setHomeHere, locationMode, setLocationMode, session } = useSession();
   // Activité dont on modifie les seuils (par défaut : l'activité choisie).
   const [editing, setEditing] = useState<Activity>(activity);
   const profile = profiles[editing];
+  const [homeError, setHomeError] = useState<string | null>(null);
+
+  const onSetHome = async () => {
+    setHomeError(null);
+    try {
+      await setHomeHere();
+    } catch (e) {
+      setHomeError(e instanceof Error ? e.message : "Position introuvable.");
+    }
+  };
 
   return (
     <Screen>
@@ -60,6 +72,70 @@ export default function ReglagesScreen() {
         </Text>
       </View>
 
+      {/* Sortie : maison et source de position */}
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>Sortie</Text>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <Ionicons name="home-outline" size={18} color={colors.textSecondary} />
+            <Text style={styles.rowLabel}>Maison</Text>
+            <Text style={styles.rowValue}>{home ? "Définie" : "Non définie"}</Text>
+          </View>
+          <View style={styles.buttons}>
+            <Pressable
+              style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
+              onPress={onSetHome}
+            >
+              <Text style={styles.smallButtonText}>Ma position actuelle</Text>
+            </Pressable>
+            {home !== null && (
+              <Pressable
+                style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
+                onPress={() => setHome(null)}
+              >
+                <Text style={styles.smallButtonText}>Effacer</Text>
+              </Pressable>
+            )}
+          </View>
+          {homeError !== null && <Text style={styles.hint}>{homeError}</Text>}
+          <Text style={styles.hint}>
+            La maison sert à estimer le temps de retour. Elle reste sur ce téléphone : tes proches ne
+            verront que la distance, jamais l&apos;adresse.
+          </Text>
+        </View>
+
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <Ionicons name="navigate-outline" size={18} color={colors.textSecondary} />
+            <Text style={styles.rowLabel}>Source de position</Text>
+          </View>
+          <View style={styles.buttons}>
+            {(["gps", "demo"] as const).map((mode) => {
+              const selected = locationMode === mode;
+              return (
+                <Pressable
+                  key={mode}
+                  onPress={() => setLocationMode(mode)}
+                  disabled={session !== null}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected, disabled: session !== null }}
+                  style={[styles.smallButton, selected && styles.smallButtonSelected]}
+                >
+                  <Text style={[styles.smallButtonText, selected && styles.smallButtonTextSelected]}>
+                    {mode === "gps" ? "GPS du téléphone" : "Parcours de démo"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.hint}>
+            {session !== null
+              ? "Termine la sortie en cours pour changer de source."
+              : "Le parcours de démo rejoue une boucle enregistrée : utile pour une présentation en salle."}
+          </Text>
+        </View>
+      </View>
+
       {/* Boîtier */}
       <View style={styles.section}>
         <Text style={styles.sectionLabel}>Boîtier</Text>
@@ -78,7 +154,7 @@ export default function ReglagesScreen() {
           onPress={() => router.push("/alerte")}
         >
           <Ionicons name="thunderstorm-outline" size={20} color={colors.textPrimary} />
-          <Text style={styles.demoText}>Simuler une alerte orage</Text>
+          <Text style={styles.demoText}>Voir la dernière alerte</Text>
           <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
         </Pressable>
       </View>
@@ -165,5 +241,27 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
+  },
+  buttons: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  smallButton: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.tile,
+  },
+  smallButtonSelected: {
+    backgroundColor: colors.inverse,
+  },
+  smallButtonText: {
+    ...typography.label,
+    fontSize: 13,
+    color: colors.textPrimary,
+  },
+  smallButtonTextSelected: {
+    color: colors.onInverse,
   },
 });

@@ -10,63 +10,99 @@ import { activities } from "@/constants/activities";
 import { reasonLabels } from "@/constants/labels";
 import { colors, getSafetyColors, radius, spacing, typography } from "@/constants/theme";
 import { useActivity } from "@/context/ActivityContext";
-import { useNow } from "@/hooks/useNow";
-import { formatClock, formatSigned } from "@/lib/format";
-import { reliablePositions, trackDistanceKm } from "@/lib/geo";
-import { analyzePressure } from "@/lib/pressure";
-import { evaluate, worstLevel } from "@/lib/safety";
 import { useMqtt } from "@/context/MqttContext";
-import { mockPositions, mockSessionStart } from "@/mocks";
-import type { Evaluation } from "@/lib/safety";
+import { useSession, type ActiveSession } from "@/context/SessionContext";
+import { useNow } from "@/hooks/useNow";
+import { formatClock, formatDuration, formatSigned, formatTime } from "@/lib/format";
+import { averageSpeedKmh, homeEstimate, trackDistanceKm, type LatLon } from "@/lib/geo";
+import type { Position } from "@/types/mqtt";
+import { analyzePressure } from "@/lib/pressure";
+import { evaluate, worstLevel, type Evaluation } from "@/lib/safety";
 
 /**
- * Sortie en cours : chrono, trace GPS, distance, altitude et tendance de pression.
- * Mesures météo en temps réel (MQTT) ; la trace GPS et le début de sortie
- * sont encore simulés (le GPS du téléphone sera branché plus tard).
+ * Sortie en cours : chrono, trace GPS, distance, altitude, retour à la maison,
+ * heure de retour prévue et tendance de pression corrigée de l'altitude.
  */
 export default function SortieScreen() {
-  const { activity, profiles } = useActivity();
+  const { session, positions, end, home } = useSession();
+
+  // Pas de sortie en cours : on invite à en démarrer une.
+  if (session === null) {
+    return (
+      <Screen>
+        <Text style={styles.title}>Sortie</Text>
+        <View style={styles.empty}>
+          <Ionicons name="map-outline" size={32} color={colors.textSecondary} />
+          <Text style={styles.emptyTitle}>Aucune sortie en cours</Text>
+          <Text style={styles.emptyText}>
+            Démarre une sortie pour suivre ton parcours, ton retour à la maison et la météo en route.
+          </Text>
+          <Pressable
+            style={({ pressed }) => [styles.mainButton, pressed && styles.pressed]}
+            onPress={() => router.push("/demarrer")}
+          >
+            <Ionicons name="play" size={18} color={colors.onInverse} />
+            <Text style={styles.mainButtonText}>Démarrer une sortie</Text>
+          </Pressable>
+        </View>
+      </Screen>
+    );
+  }
+
+  return <ActiveSortie onEnd={() => end("user")} home={home} positions={positions} session={session} />;
+}
+
+type ActiveProps = {
+  session: ActiveSession;
+  positions: Position[];
+  home: LatLon | null;
+  onEnd: () => void;
+};
+
+/** Écran d'une sortie en cours (séparé pour que les hooks ne soient appelés que dans ce cas). */
+function ActiveSortie({ session, positions, home, onEnd }: ActiveProps) {
+  const { profiles } = useActivity();
   const { telemetry, history } = useMqtt();
   const now = useNow();
-
-  // Encore simulés : positions GPS du téléphone (T8) et début de sortie (T7).
-  const positions = reliablePositions(mockPositions);
-  const startTs = mockSessionStart.ts;
+  const info = activities[session.activity];
 
   // Tendance de pression → risque d'orage (D7), même calcul que la surveillance
-  // d'orage (StormWatch). Sans GPS réel, pas de correction d'altitude : on passe
-  // une liste de positions vide et la pression brute est gardée.
-  const pressure = analyzePressure(history, []);
-  const { series, trend } = pressure;
-  const enoughHistory = pressure.enough;
+  // d'orage (StormWatch), CORRIGÉE de l'altitude grâce aux positions de la sortie.
+  const pressure = analyzePressure(history, positions);
   const storm = pressure.level;
 
   // Niveau affiché : le plus grave entre les seuils de l'activité et le risque d'orage.
   let current: Evaluation | null = null;
   if (telemetry !== null) {
-    const evaluation = evaluate(telemetry, profiles[activity]);
+    const evaluation = evaluate(telemetry, profiles[session.activity]);
     current = {
       level: worstLevel(evaluation.level, storm),
       reasons: storm === "green" ? evaluation.reasons : ["storm", ...evaluation.reasons],
     };
   }
-  const level = current?.level ?? "green";
-  const reasons = current?.reasons ?? [];
-  const safety = getSafetyColors(level);
+  const safety = getSafetyColors(current?.level ?? "green");
 
+  const last = positions[positions.length - 1];
   const distance = trackDistanceKm(positions);
-  const altitude = positions.length > 0 ? positions[positions.length - 1].alt_m : 0;
+  const altitude = last?.alt_m ?? null;
+  const homeInfo = last && home ? homeEstimate(last, home, session.activity, averageSpeedKmh(positions)) : null;
+
+  // Heure de retour prévue : temps restant, ou retard.
+  const expected = session.expected_return_ts;
+  const lateBy = expected !== null ? now - expected : null;
+
   // Couleur de la courbe : neutre tant qu'il n'y a pas de risque (D6).
   const trendColor = storm === "green" ? colors.textSecondary : getSafetyColors(storm).solid;
+  const warning = getSafetyColors("orange");
 
   return (
     <Screen>
       <View style={styles.header}>
-        <Ionicons name={activities[activity].icon} size={20} color={colors.textPrimary} />
-        <Text style={styles.headerText}>{activities[activity].label} en cours</Text>
+        <Ionicons name={info.icon} size={20} color={colors.textPrimary} />
+        <Text style={styles.headerText}>{info.label} en cours</Text>
       </View>
 
-      <Text style={styles.clock}>{formatClock(now - startTs)}</Text>
+      <Text style={styles.clock}>{formatClock(now - session.started_ts)}</Text>
 
       {/* Niveau de sécurité actuel, en pastille (neutre tant qu'aucune mesure n'est arrivée) */}
       {current !== null ? (
@@ -74,7 +110,7 @@ export default function SortieScreen() {
           <View style={[styles.dot, { backgroundColor: safety.solid }]} />
           <Text style={[styles.pillText, { color: safety.text }]}>
             {safety.label}
-            {reasons.length > 0 && ` · ${reasons.map((r) => reasonLabels[r]).join(", ")}`}
+            {current.reasons.length > 0 && ` · ${current.reasons.map((r) => reasonLabels[r]).join(", ")}`}
           </Text>
         </View>
       ) : (
@@ -83,44 +119,106 @@ export default function SortieScreen() {
         </View>
       )}
 
-      <TrackMap positions={positions} />
+      {positions.length > 0 ? (
+        <TrackMap positions={positions} />
+      ) : (
+        <View style={styles.waitingMap}>
+          <Text style={styles.cardHint}>Recherche de la position…</Text>
+        </View>
+      )}
 
       <View style={styles.tiles}>
         <MetricTile label="Distance" icon="navigate-outline" value={distance} unit="km" decimals={2} />
-        <MetricTile label="Altitude" icon="trending-up-outline" value={altitude} unit="m" />
+        {altitude !== null && (
+          <MetricTile label="Altitude" icon="trending-up-outline" value={altitude} unit="m" />
+        )}
         {telemetry !== null && (
           <MetricTile label="Temp." icon="thermometer-outline" value={telemetry.temp_c} unit="°C" decimals={1} />
         )}
+      </View>
+
+      {/* Retour : heure prévue et maison */}
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <Ionicons name="time-outline" size={18} color={colors.textSecondary} />
+          {expected === null || lateBy === null ? (
+            <Text style={styles.rowText}>Pas d&apos;heure de retour prévue</Text>
+          ) : lateBy > 0 ? (
+            // Le retard est une information de sécurité : couleur orange (D6).
+            <Text style={[styles.rowText, { color: warning.text, fontWeight: "600" }]}>
+              En retard de {formatDuration(lateBy)} (retour prévu à {formatTime(expected)})
+            </Text>
+          ) : (
+            <Text style={styles.rowText}>
+              Retour prévu à {formatTime(expected)} · dans {formatDuration(-lateBy)}
+            </Text>
+          )}
+        </View>
+        <View style={styles.row}>
+          <Ionicons name="home-outline" size={18} color={colors.textSecondary} />
+          <Text style={styles.rowText}>
+            {homeInfo !== null
+              ? `Maison à ${homeInfo.distance_km.toFixed(1).replace(".", ",")} km · environ ${formatDuration(homeInfo.eta_min * 60)}`
+              : home === null
+                ? "Maison non définie (onglet Réglages)"
+                : "Calcul en attente de la position…"}
+          </Text>
+        </View>
       </View>
 
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <Text style={styles.cardLabel}>Tendance de pression</Text>
           <Text style={[styles.cardLabel, { color: trendColor }]}>
-            {enoughHistory ? `${formatSigned(trend)} hPa/h` : "calcul en cours…"}
+            {pressure.enough ? `${formatSigned(pressure.trend)} hPa/h` : "calcul en cours…"}
           </Text>
         </View>
-        <Sparkline values={series.map((p) => p.hpa)} color={trendColor} />
+        <Sparkline values={pressure.series.map((p) => p.hpa)} color={trendColor} />
         <Text style={styles.cardHint}>
-          {enoughHistory
-            ? "Pression brute pour l'instant : la correction d'altitude viendra avec le GPS."
-            : "Il faut au moins une minute de mesures pour estimer une tendance."}
+          {!pressure.enough
+            ? "Il faut au moins une minute de mesures pour estimer une tendance."
+            : altitude !== null
+              ? "Corrigée de l'altitude : une montée ne déclenche pas de fausse alerte."
+              : "Altitude indisponible : pression brute, sans correction."}
         </Text>
       </View>
 
-      {/* Plus tard : publication de T7 `session` (end, reason: "user") */}
+      {/* Publie la fin de sortie (T7, reason: "user") */}
       <Pressable
-        style={({ pressed }) => [styles.stopButton, pressed && styles.pressed]}
-        onPress={() => router.navigate("/")}
+        style={({ pressed }) => [styles.mainButton, pressed && styles.pressed]}
+        onPress={() => {
+          onEnd();
+          router.navigate("/");
+        }}
       >
         <Ionicons name="stop" size={18} color={colors.onInverse} />
-        <Text style={styles.stopText}>Terminer la sortie</Text>
+        <Text style={styles.mainButtonText}>Terminer la sortie</Text>
       </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  title: {
+    ...typography.title,
+    color: colors.textPrimary,
+  },
+  empty: {
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    padding: spacing.xl,
+  },
+  emptyTitle: {
+    ...typography.heading,
+    color: colors.textPrimary,
+  },
+  emptyText: {
+    ...typography.body,
+    color: colors.textSecondary,
+    textAlign: "center",
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -154,6 +252,13 @@ const styles = StyleSheet.create({
     ...typography.label,
     fontSize: 13,
   },
+  waitingMap: {
+    height: 160,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   tiles: {
     flexDirection: "row",
     gap: spacing.sm,
@@ -163,6 +268,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: spacing.lg,
     gap: spacing.sm,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  rowText: {
+    ...typography.body,
+    color: colors.textPrimary,
+    flex: 1,
   },
   cardHeader: {
     flexDirection: "row",
@@ -176,7 +291,7 @@ const styles = StyleSheet.create({
     ...typography.label,
     color: colors.textMuted,
   },
-  stopButton: {
+  mainButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -184,11 +299,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inverse,
     borderRadius: radius.pill,
     paddingVertical: spacing.md + 2,
+    paddingHorizontal: spacing.xl,
   },
   pressed: {
     opacity: 0.8,
   },
-  stopText: {
+  mainButtonText: {
     ...typography.body,
     fontWeight: "600",
     color: colors.onInverse,
