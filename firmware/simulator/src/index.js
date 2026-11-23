@@ -16,6 +16,7 @@ import {
   BROKER_URL,
   DEVICE_ID,
   FIRMWARE_VERSION,
+  INITIAL_SCENARIO,
   KEEPALIVE_S,
   TELEMETRY_INTERVAL_MS,
   TOPICS,
@@ -35,6 +36,11 @@ import { createWeather, SCENARIOS } from "./weather.js";
 // ---------------------------------------------------------------------------
 
 const weather = createWeather();
+if (SCENARIOS[INITIAL_SCENARIO]) {
+  weather.setScenario(INITIAL_SCENARIO);
+} else {
+  warn(`Scénario inconnu « ${INITIAL_SCENARIO} » : je démarre en météo normale`);
+}
 
 /** Dernière mesure prise (je l'initialise tout de suite pour avoir un état dès le départ). */
 let lastTelemetry = weather.next();
@@ -180,8 +186,17 @@ function handleCommand(message) {
 function computeState() {
   const local = evaluate(lastTelemetry, thresholds);
 
-  if (activeCommand && isMoreSevere(activeCommand.level, local.level)) {
-    return { level: activeCommand.level, source: "remote", reasons: [activeCommand.reason] };
+  // Si la commande est au moins aussi grave que mon calcul local, c'est elle qui
+  // explique la couleur (source « remote »). En cas d'égalité, je garde aussi mes
+  // propres causes : « orage + humidité » est plus utile que l'une des deux seule.
+  // (Avec une comparaison stricte, la cause affichée alternait à chaque mesure.)
+  // Une commande « vert » n'explique rien : elle ne fait jamais passer en « remote ».
+  if (activeCommand && activeCommand.level !== "green" && !isMoreSevere(local.level, activeCommand.level)) {
+    const reasons = [activeCommand.reason];
+    if (local.level === activeCommand.level) {
+      for (const reason of local.reasons) if (!reasons.includes(reason)) reasons.push(reason);
+    }
+    return { level: activeCommand.level, source: "remote", reasons };
   }
   return { level: local.level, source: "local", reasons: local.reasons };
 }

@@ -31,6 +31,7 @@ Touches disponibles pendant l'exécution :
 | `DEVICE_ID` | `box-01` | Identifiant du boîtier (dans tous les topics) |
 | `BROKER_URL` | `mqtt://localhost:1883` | Adresse du broker |
 | `INTERVAL_MS` | `5000` | Intervalle entre deux mesures |
+| `SCENARIO` | `normal` | Scénario au démarrage : `normal`, `cold`, `humid` ou `storm` |
 
 Exemple, un deuxième boîtier en parallèle : `DEVICE_ID=box-02 npm start`.
 

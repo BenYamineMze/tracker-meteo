@@ -84,6 +84,27 @@ Il est mis à jour à chaque décision importante.
 - **Points vérifiés :** Last Will publié par le broker sur coupure brutale ; arrêt propre annoncé par le boîtier lui-même ; doublons de commande (QoS 1) ignorés ; messages invalides ignorés sans plantage ; expiration des commandes.
 - **Limite :** le scénario « orage » fait baisser la pression environ 30 fois plus vite que dans la réalité, pour que l'alerte arrive en une minute pendant la démo.
 
+## D11 — Connexion de l'app au broker
+*Date : 23/11/2026*
+
+- **Choix :** l'app se connecte au broker en MQTT sur WebSocket (port 9001) avec la bibliothèque `mqtt`, dans un contexte React partagé par tous les écrans (`mobile/src/context/MqttContext.tsx`). Un seul abonnement `tracker/{id}/#` en QoS 1.
+- **Adresse du broker :** en développement, l'app réutilise l'adresse du Mac fournie par Expo (celle du serveur Metro) avec le port 9001 ; sur le téléphone, `localhost` désignerait le téléphone lui-même. On peut forcer une autre adresse avec `EXPO_PUBLIC_BROKER_URL`.
+- **Messages reçus vérifiés :** chaque message est contrôlé (`mobile/src/lib/validate.ts`) avant d'être affiché : un message hors contrat est ignoré. TypeScript ne vérifie rien à l'exécution, et le broker est encore ouvert à tous.
+- **Profil envoyé au boîtier :** à la connexion, au changement d'activité et à chaque modification des seuils, l'app publie le profil de l'activité choisie sur T5 (retained, QoS 1).
+- **Fraîcheur :** l'accueil affiche l'âge de la dernière mesure, pour qu'une valeur ancienne (boîtier coupé) ne passe pas pour actuelle.
+- **Limite :** en mode tunnel (`npx expo start --tunnel`), l'adresse fournie par Expo n'est pas celle du Mac : il faut alors renseigner `EXPO_PUBLIC_BROKER_URL`.
+- **Vérifié de bout en bout** avec le faux boîtier : mesures affichées en direct ; changement d'activité → nouveau profil reçu par le boîtier → nouvelle couleur de LED affichée ; coupure brutale → « Hors ligne » via le Last Will.
+
+## D12 — Alerte orage déclenchée par l'app
+*Date : 23/11/2026*
+
+- **Choix :** un composant sans affichage (`mobile/src/components/StormWatch.tsx`), placé à la racine de l'app, analyse la pression à chaque mesure. Si le risque d'orage est rouge, il publie une alerte (T6), force les LEDs du boîtier au rouge pendant 30 min (T4), affiche une notification locale et ouvre l'écran d'alerte.
+- **Tendance sur fenêtre glissante :** seules les mesures des 2 dernières minutes comptent (`TREND_WINDOW_S`), sinon une chute récente serait « diluée » par l'historique stable. Valeur de démo ; en réalité, une heure.
+- **Anti-répétition :** pas de nouvelle alerte pendant 10 min après la précédente, qu'elle vienne de ce téléphone ou d'un autre (elle arrive alors par le broker).
+- **Notifications locales :** elles fonctionnent dans Expo Go, mais seulement app ouverte. Une alerte app fermée demandera des notifications push envoyées par un serveur (development build + service back-end).
+- **Règle d'état du boîtier affinée :** une commande au moins aussi grave que le calcul local devient la source de la couleur (`remote`), et les causes sont fusionnées en cas d'égalité (« orage + humidité »). Avec une comparaison stricte, la cause affichée alternait à chaque mesure.
+- **Vérifié de bout en bout** avec le faux boîtier en scénario orage : alerte publiée une seule fois, commande rouge appliquée par le boîtier, écran d'alerte ouvert automatiquement avec les vraies valeurs.
+
 ---
 
 ## Questions ouvertes

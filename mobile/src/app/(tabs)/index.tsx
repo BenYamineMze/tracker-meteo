@@ -8,36 +8,39 @@ import { MetricTile } from "@/components/MetricTile";
 import { Screen } from "@/components/Screen";
 import { StatusCard } from "@/components/StatusCard";
 import { ACTIVITIES, activities } from "@/constants/activities";
+import { DEVICE_ID } from "@/constants/mqtt";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useActivity } from "@/context/ActivityContext";
+import { useMqtt } from "@/context/MqttContext";
+import { useNow } from "@/hooks/useNow";
+import { formatAgo } from "@/lib/format";
 import { evaluate, withRemoteAlert, type Evaluation } from "@/lib/safety";
-import { DEVICE_ID, mockState, mockStatus, mockTelemetry } from "@/mocks";
 import type { Activity, SafetyLevel } from "@/types/mqtt";
 
 /**
  * Écran d'accueil : choix de l'activité, état de sécurité, mesures, boîtier.
- * Pour l'instant alimenté par les données simulées (src/mocks).
+ * Alimenté en temps réel par les messages MQTT du boîtier.
  */
 export default function HomeScreen() {
   const { activity, setActivity, profiles } = useActivity();
-
-  // Plus tard, ces trois valeurs viendront des messages MQTT reçus.
-  // Pour tester un autre état : mockStates.orange ou mockStates.red.
-  const telemetry = mockTelemetry;
-  const state = mockState;
-  const status = mockStatus;
+  const { connection, telemetry, status, deviceState } = useMqtt();
+  const now = useNow();
 
   // Évaluation des conditions pour CHAQUE activité (D9), avec les profils
   // en vigueur (modifiables dans Réglages) ; une alerte distante (orage)
-  // s'applique à toutes.
-  const evaluations = {} as Record<Activity, Evaluation>;
-  const levels = {} as Record<Activity, SafetyLevel>;
-  for (const a of ACTIVITIES) {
-    evaluations[a] = withRemoteAlert(evaluate(telemetry, profiles[a]), state);
-    levels[a] = evaluations[a].level;
+  // s'applique à toutes. Impossible tant qu'aucune mesure n'est arrivée.
+  let evaluations: Record<Activity, Evaluation> | null = null;
+  let levels: Record<Activity, SafetyLevel> | undefined;
+  if (telemetry !== null) {
+    evaluations = {} as Record<Activity, Evaluation>;
+    levels = {} as Record<Activity, SafetyLevel>;
+    for (const a of ACTIVITIES) {
+      const local = evaluate(telemetry, profiles[a]);
+      evaluations[a] = deviceState ? withRemoteAlert(local, deviceState) : local;
+      levels[a] = evaluations[a].level;
+    }
   }
 
-  const current = evaluations[activity];
   const activityLabel = activities[activity].label;
 
   return (
@@ -63,19 +66,41 @@ export default function HomeScreen() {
         <ActivitySelector selected={activity} onSelect={setActivity} levels={levels} />
       </View>
 
-      <StatusCard evaluation={current} activityLabel={activityLabel} remote={state.source === "remote"} />
+      {evaluations !== null && telemetry !== null ? (
+        <>
+          <StatusCard
+            evaluation={evaluations[activity]}
+            activityLabel={activityLabel}
+            remote={deviceState?.source === "remote"}
+          />
 
-      <View style={styles.tiles}>
-        <MetricTile label="Temp." icon="thermometer-outline" value={telemetry.temp_c} unit="°C" decimals={1} />
-        <MetricTile label="Humidité" icon="water-outline" value={telemetry.hum_pct} unit="%" />
-        <MetricTile label="Pression" icon="speedometer-outline" value={telemetry.press_hpa} unit="hPa" />
-      </View>
+          <View style={styles.section}>
+            <View style={styles.tiles}>
+              <MetricTile label="Temp." icon="thermometer-outline" value={telemetry.temp_c} unit="°C" decimals={1} />
+              <MetricTile label="Humidité" icon="water-outline" value={telemetry.hum_pct} unit="%" />
+              <MetricTile label="Pression" icon="speedometer-outline" value={telemetry.press_hpa} unit="hPa" />
+            </View>
+            {/* Fraîcheur de la mesure : une valeur ancienne ne doit pas passer pour actuelle. */}
+            <Text style={styles.sectionLabel}>Mesure reçue {formatAgo(now - telemetry.ts)}</Text>
+          </View>
+        </>
+      ) : (
+        <View style={styles.waiting}>
+          <Ionicons name="hourglass-outline" size={20} color={colors.textSecondary} />
+          <Text style={styles.waitingText}>En attente des mesures du boîtier…</Text>
+        </View>
+      )}
 
       {/*
-        Le boîtier applique le profil de l'activité choisie (T5) : ses LEDs
-        affichent donc le même niveau que la carte d'état.
+        Couleur RÉELLE des LEDs, publiée par le boîtier (T3). Comme il applique
+        le profil de l'activité choisie (T5), elle doit correspondre à la carte d'état.
       */}
-      <DeviceCard deviceId={DEVICE_ID} status={status} level={current.level} />
+      <DeviceCard
+        deviceId={DEVICE_ID}
+        connection={connection}
+        status={status}
+        level={deviceState?.level ?? null}
+      />
 
       {/* Démarrer une sortie — plus tard : publication de T7 `session` (start) */}
       <Pressable
@@ -133,6 +158,18 @@ const styles = StyleSheet.create({
   tiles: {
     flexDirection: "row",
     gap: spacing.sm,
+  },
+  waiting: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+  },
+  waitingText: {
+    ...typography.body,
+    color: colors.textSecondary,
   },
   startButton: {
     flexDirection: "row",

@@ -18,9 +18,10 @@ export function formatDuration(seconds: number): string {
   return `${hours} h ${String(minutes).padStart(2, "0")}`;
 }
 
-/** Temps écoulé lisible, ex. « à l'instant », « il y a 3 min », « il y a 2 h ». */
+/** Temps écoulé lisible, ex. « à l'instant », « il y a 12 s », « il y a 3 min », « il y a 2 h ». */
 export function formatAgo(seconds: number): string {
-  if (seconds < 60) return "à l'instant";
+  if (seconds < 5) return "à l'instant";
+  if (seconds < 60) return `il y a ${Math.floor(seconds)} s`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `il y a ${minutes} min`;
   return `il y a ${Math.floor(minutes / 60)} h`;

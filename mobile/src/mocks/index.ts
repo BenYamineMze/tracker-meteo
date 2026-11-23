@@ -15,8 +15,6 @@ import type {
   Telemetry,
 } from "@/types/mqtt";
 
-/** Identifiant du boîtier appairé. */
-export const DEVICE_ID = "box-01";
 
 /** Heure courante en secondes Unix, pour des horodatages réalistes. */
 const now = Math.floor(Date.now() / 1000);

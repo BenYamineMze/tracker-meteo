@@ -13,32 +13,45 @@ import { useActivity } from "@/context/ActivityContext";
 import { useNow } from "@/hooks/useNow";
 import { formatClock, formatSigned } from "@/lib/format";
 import { reliablePositions, trackDistanceKm } from "@/lib/geo";
-import { correctedSeries, stormLevel, trendHpaPerHour } from "@/lib/pressure";
+import { analyzePressure } from "@/lib/pressure";
 import { evaluate, worstLevel } from "@/lib/safety";
-import { mockPositions, mockSessionStart, mockTelemetry, mockTelemetryHistory } from "@/mocks";
+import { useMqtt } from "@/context/MqttContext";
+import { mockPositions, mockSessionStart } from "@/mocks";
+import type { Evaluation } from "@/lib/safety";
 
 /**
  * Sortie en cours : chrono, trace GPS, distance, altitude et tendance de pression.
- * Pour l'instant alimentée par une sortie simulée (src/mocks).
+ * Mesures météo en temps réel (MQTT) ; la trace GPS et le début de sortie
+ * sont encore simulés (le GPS du téléphone sera branché plus tard).
  */
 export default function SortieScreen() {
   const { activity, profiles } = useActivity();
+  const { telemetry, history } = useMqtt();
   const now = useNow();
 
-  // Plus tard : messages reçus (T1) et positions GPS du téléphone (T8).
-  const telemetry = mockTelemetry;
+  // Encore simulés : positions GPS du téléphone (T8) et début de sortie (T7).
   const positions = reliablePositions(mockPositions);
   const startTs = mockSessionStart.ts;
 
-  // Tendance de pression corrigée de l'altitude → risque d'orage (D7).
-  const series = correctedSeries(mockTelemetryHistory, positions);
-  const trend = trendHpaPerHour(series);
-  const storm = stormLevel(trend);
+  // Tendance de pression → risque d'orage (D7), même calcul que la surveillance
+  // d'orage (StormWatch). Sans GPS réel, pas de correction d'altitude : on passe
+  // une liste de positions vide et la pression brute est gardée.
+  const pressure = analyzePressure(history, []);
+  const { series, trend } = pressure;
+  const enoughHistory = pressure.enough;
+  const storm = pressure.level;
 
   // Niveau affiché : le plus grave entre les seuils de l'activité et le risque d'orage.
-  const evaluation = evaluate(telemetry, profiles[activity]);
-  const level = worstLevel(evaluation.level, storm);
-  const reasons = storm === "green" ? evaluation.reasons : ["storm" as const, ...evaluation.reasons];
+  let current: Evaluation | null = null;
+  if (telemetry !== null) {
+    const evaluation = evaluate(telemetry, profiles[activity]);
+    current = {
+      level: worstLevel(evaluation.level, storm),
+      reasons: storm === "green" ? evaluation.reasons : ["storm", ...evaluation.reasons],
+    };
+  }
+  const level = current?.level ?? "green";
+  const reasons = current?.reasons ?? [];
   const safety = getSafetyColors(level);
 
   const distance = trackDistanceKm(positions);
@@ -55,31 +68,43 @@ export default function SortieScreen() {
 
       <Text style={styles.clock}>{formatClock(now - startTs)}</Text>
 
-      {/* Niveau de sécurité actuel, en pastille */}
-      <View style={[styles.pill, { backgroundColor: safety.background }]}>
-        <View style={[styles.dot, { backgroundColor: safety.solid }]} />
-        <Text style={[styles.pillText, { color: safety.text }]}>
-          {safety.label}
-          {reasons.length > 0 && ` · ${reasons.map((r) => reasonLabels[r]).join(", ")}`}
-        </Text>
-      </View>
+      {/* Niveau de sécurité actuel, en pastille (neutre tant qu'aucune mesure n'est arrivée) */}
+      {current !== null ? (
+        <View style={[styles.pill, { backgroundColor: safety.background }]}>
+          <View style={[styles.dot, { backgroundColor: safety.solid }]} />
+          <Text style={[styles.pillText, { color: safety.text }]}>
+            {safety.label}
+            {reasons.length > 0 && ` · ${reasons.map((r) => reasonLabels[r]).join(", ")}`}
+          </Text>
+        </View>
+      ) : (
+        <View style={[styles.pill, { backgroundColor: colors.surface }]}>
+          <Text style={[styles.pillText, { color: colors.textSecondary }]}>En attente des mesures du boîtier…</Text>
+        </View>
+      )}
 
       <TrackMap positions={positions} />
 
       <View style={styles.tiles}>
         <MetricTile label="Distance" icon="navigate-outline" value={distance} unit="km" decimals={2} />
         <MetricTile label="Altitude" icon="trending-up-outline" value={altitude} unit="m" />
-        <MetricTile label="Temp." icon="thermometer-outline" value={telemetry.temp_c} unit="°C" decimals={1} />
+        {telemetry !== null && (
+          <MetricTile label="Temp." icon="thermometer-outline" value={telemetry.temp_c} unit="°C" decimals={1} />
+        )}
       </View>
 
       <View style={styles.card}>
         <View style={styles.cardHeader}>
-          <Text style={styles.cardLabel}>Pression (niveau de la mer)</Text>
-          <Text style={[styles.cardLabel, { color: trendColor }]}>{formatSigned(trend)} hPa/h</Text>
+          <Text style={styles.cardLabel}>Tendance de pression</Text>
+          <Text style={[styles.cardLabel, { color: trendColor }]}>
+            {enoughHistory ? `${formatSigned(trend)} hPa/h` : "calcul en cours…"}
+          </Text>
         </View>
         <Sparkline values={series.map((p) => p.hpa)} color={trendColor} />
         <Text style={styles.cardHint}>
-          Corrigée de l&apos;altitude : une montée ne déclenche pas de fausse alerte.
+          {enoughHistory
+            ? "Pression brute pour l'instant : la correction d'altitude viendra avec le GPS."
+            : "Il faut au moins une minute de mesures pour estimer une tendance."}
         </Text>
       </View>
 

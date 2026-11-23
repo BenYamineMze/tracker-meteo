@@ -37,6 +37,19 @@ export function correctedSeries(history: Telemetry[], positions: Position[]): Pr
 }
 
 /**
+ * Durée minimale d'historique pour calculer une tendance, en secondes.
+ * Sur quelques secondes, le moindre bruit de mesure ressemblerait à une
+ * chute brutale. Dans la réalité il faudrait 30 à 60 min ; j'utilise 60 s
+ * pour la démo, avec le scénario « orage » accéléré du simulateur.
+ */
+export const MIN_TREND_WINDOW_S = 60;
+
+/** Vrai si la série couvre assez de temps pour qu'une tendance ait un sens. */
+export function hasEnoughHistory(series: PressurePoint[]): boolean {
+  return series.length >= 2 && series[series.length - 1].ts - series[0].ts >= MIN_TREND_WINDOW_S;
+}
+
+/**
  * Tendance en hPa par heure (négative = la pression baisse).
  * Calculée par régression linéaire sur tous les points : plus robuste
  * qu'une simple différence entre le premier et le dernier, qui
@@ -65,4 +78,50 @@ export function stormLevel(trend: number): SafetyLevel {
   if (trend <= STORM_THRESHOLDS.red) return "red";
   if (trend <= STORM_THRESHOLDS.orange) return "orange";
   return "green";
+}
+
+/**
+ * Fenêtre glissante sur laquelle la tendance est calculée, en secondes.
+ * Seules les mesures les plus récentes comptent : sur toute l'heure
+ * d'historique, une chute récente serait « diluée » par les mesures
+ * stables plus anciennes. Réalité : 1 h ; démo : 2 min.
+ */
+export const TREND_WINDOW_S = 120;
+
+export type PressureAnalysis = {
+  /** Points de la fenêtre glissante (pour la courbe). */
+  series: PressurePoint[];
+  /** Assez de recul pour conclure ? Sinon `trend` vaut 0 et `level` vert. */
+  enough: boolean;
+  /** Tendance en hPa/h (négative = baisse). */
+  trend: number;
+  /** Risque d'orage. */
+  level: SafetyLevel;
+  /** Baisse de pression sur la fenêtre, en hPa (positive = baisse). */
+  dropHpa: number;
+  /** Durée réellement couverte par la fenêtre, en minutes. */
+  windowMin: number;
+};
+
+/**
+ * Analyse complète de la pression : c'est la seule fonction que les écrans
+ * et la surveillance d'orage appellent, pour qu'ils arrivent toujours au même résultat.
+ */
+export function analyzePressure(history: Telemetry[], positions: Position[]): PressureAnalysis {
+  const all = correctedSeries(history, positions);
+  const lastTs = all.length > 0 ? all[all.length - 1].ts : 0;
+  const series = all.filter((p) => p.ts >= lastTs - TREND_WINDOW_S);
+
+  const enough = hasEnoughHistory(series);
+  const trend = enough ? trendHpaPerHour(series) : 0;
+  const span = series.length >= 2 ? series[series.length - 1].ts - series[0].ts : 0;
+
+  return {
+    series,
+    enough,
+    trend,
+    level: enough ? stormLevel(trend) : "green",
+    dropHpa: Math.max(0, (-trend * span) / 3600),
+    windowMin: Math.round(span / 60),
+  };
 }

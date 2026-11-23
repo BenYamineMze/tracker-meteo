@@ -4,19 +4,27 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, getSafetyColors, radius, spacing, typography } from "@/constants/theme";
+import { useMqtt } from "@/context/MqttContext";
 import { useNow } from "@/hooks/useNow";
 import { formatAgo } from "@/lib/format";
 import { mockAlert } from "@/mocks";
+import type { SafetyLevel } from "@/types/mqtt";
+
+const ledNames: Record<SafetyLevel, string> = { green: "verte", orange: "orange", red: "rouge" };
 
 /**
  * Alerte de sécurité, affichée en plein écran par-dessus tout le reste.
- * Pour l'instant : l'alerte simulée (T6). Plus tard : le dernier message reçu sur `alert`.
+ * Affiche la dernière alerte (T6), émise par la surveillance d'orage ou reçue
+ * du broker. Sans alerte réelle (ouverture depuis la cloche ou les réglages),
+ * une alerte d'exemple est montrée, clairement signalée comme telle.
  */
 export default function AlerteScreen() {
   const insets = useSafeAreaInsets();
-  const now = useNow(30_000); // « il y a X min » : une mise à jour toutes les 30 s suffit
+  const now = useNow(5_000); // « il y a X s » : une mise à jour toutes les 5 s suffit
+  const { lastAlert, deviceState } = useMqtt();
 
-  const alert = mockAlert;
+  const isExample = lastAlert === null;
+  const alert = lastAlert ?? mockAlert;
   const safety = getSafetyColors(alert.level);
 
   return (
@@ -27,7 +35,7 @@ export default function AlerteScreen() {
       ]}
     >
       <View style={styles.topBar}>
-        <Text style={styles.topTitle}>Alerte sécurité</Text>
+        <Text style={styles.topTitle}>{isExample ? "Exemple d'alerte" : "Alerte sécurité"}</Text>
         <Pressable onPress={() => router.back()} accessibilityLabel="Fermer" hitSlop={8}>
           <Ionicons name="close" size={24} color={colors.textPrimary} />
         </Pressable>
@@ -41,9 +49,14 @@ export default function AlerteScreen() {
           Mets-toi à l&apos;abri, loin des arbres isolés et de l&apos;eau.
         </Text>
         <View style={styles.ledRow}>
-          <View style={[styles.led, { backgroundColor: safety.solid }]} />
+          {/* Couleur RÉELLE des LEDs (T3) : on voit le boîtier obéir à la commande rouge. */}
+          {deviceState !== null && !isExample && (
+            <View style={[styles.led, { backgroundColor: getSafetyColors(deviceState.level).solid }]} />
+          )}
           <Text style={[styles.caption, { color: safety.text }]}>
-            LED du boîtier : rouge · {formatAgo(now - alert.ts)}
+            {isExample
+              ? "Aucune alerte réelle pour l'instant"
+              : `${deviceState ? `LED du boîtier : ${ledNames[deviceState.level]} · ` : ""}${formatAgo(now - alert.ts)}`}
           </Text>
         </View>
       </View>

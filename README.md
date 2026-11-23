@@ -76,6 +76,14 @@ cd mobile
 npx expo start
 ```
 
+L'app se connecte automatiquement au broker qui tourne sur le même Mac (port 9001). Le téléphone et le Mac doivent être sur le même Wi-Fi. En mode tunnel, ou si le broker est ailleurs, indiquer son adresse dans `mobile/.env.local` :
+
+```
+EXPO_PUBLIC_BROKER_URL=ws://192.168.1.20:9001
+```
+
+L'adresse utilisée et l'état de la connexion sont visibles dans l'onglet Réglages.
+
 ## Documentation
 
 - [Architecture et contrat MQTT](docs/architecture.md)

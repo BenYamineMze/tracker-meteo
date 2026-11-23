@@ -9,7 +9,8 @@ import { ThresholdEditor } from "@/components/ThresholdEditor";
 import { activities } from "@/constants/activities";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useActivity } from "@/context/ActivityContext";
-import { DEVICE_ID } from "@/mocks";
+import { DEVICE_ID } from "@/constants/mqtt";
+import { useMqtt, type Connection } from "@/context/MqttContext";
 import type { Activity } from "@/types/mqtt";
 
 /**
@@ -18,6 +19,7 @@ import type { Activity } from "@/types/mqtt";
  */
 export default function ReglagesScreen() {
   const { activity, profiles, updateProfile, resetProfile } = useActivity();
+  const { brokerUrl, connection } = useMqtt();
   // Activité dont on modifie les seuils (par défaut : l'activité choisie).
   const [editing, setEditing] = useState<Activity>(activity);
   const profile = profiles[editing];
@@ -45,7 +47,7 @@ export default function ReglagesScreen() {
         />
 
         <View style={styles.footer}>
-          {/* Plus tard : chaque modification publie le profil sur T5 (retained). */}
+          {/* Le profil de l'activité choisie est envoyé au boîtier (T5) par ThresholdsSync. */}
           <Text style={styles.hint}>
             Profil « {activities[editing].label} » · version {profile.version}
           </Text>
@@ -63,7 +65,8 @@ export default function ReglagesScreen() {
         <Text style={styles.sectionLabel}>Boîtier</Text>
         <View style={styles.card}>
           <Row icon="hardware-chip-outline" label="Identifiant" value={DEVICE_ID} />
-          <Row icon="server-outline" label="Broker" value="ws://<IP du Mac>:9001" />
+          <Row icon="server-outline" label="Broker" value={brokerUrl} />
+          <Row icon="pulse-outline" label="Connexion" value={connectionLabels[connection]} />
         </View>
       </View>
 
@@ -83,8 +86,14 @@ export default function ReglagesScreen() {
   );
 }
 
+const connectionLabels: Record<Connection, string> = {
+  connecting: "Connexion…",
+  connected: "Connecté",
+  offline: "Déconnecté",
+};
+
 type RowProps = {
-  icon: "hardware-chip-outline" | "server-outline";
+  icon: "hardware-chip-outline" | "server-outline" | "pulse-outline";
   label: string;
   value: string;
 };

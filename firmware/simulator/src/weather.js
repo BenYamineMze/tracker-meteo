@@ -80,7 +80,9 @@ export function createWeather() {
       values = {
         temp_c: clamp(values.temp_c + (target.temp_c - values.temp_c) * pull + noise(0.15), -30, 50),
         hum_pct: clamp(values.hum_pct + (target.hum_pct - values.hum_pct) * pull + noise(0.8), 0, 100),
-        press_hpa: clamp(values.press_hpa + pressureTrend + noise(0.03), 950, 1050),
+        // Bruit volontairement faible sur la pression : l'app calcule une tendance
+        // sur une courte durée, et un bruit fort ressemblerait à une chute.
+        press_hpa: clamp(values.press_hpa + pressureTrend + noise(0.01), 950, 1050),
       };
 
       return {

@@ -2,14 +2,17 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { StyleSheet, Text, View } from "react-native";
 
 import { colors, getSafetyColors, radius, spacing, typography } from "@/constants/theme";
+import type { Connection } from "@/context/MqttContext";
 import type { DeviceStatus, SafetyLevel } from "@/types/mqtt";
 
 type Props = {
   deviceId: string;
-  /** Dernier message reçu sur le topic T2 `status`. */
-  status: DeviceStatus;
-  /** Niveau affiché par les LEDs (topic T3 `state`). */
-  level: SafetyLevel;
+  /** Connexion de l'APP au broker. */
+  connection: Connection;
+  /** Dernier message reçu sur le topic T2 `status` (null : rien reçu). */
+  status: DeviceStatus | null;
+  /** Couleur réellement affichée par les LEDs (topic T3 `state`, null : inconnue). */
+  level: SafetyLevel | null;
 };
 
 const ledNames: Record<SafetyLevel, string> = {
@@ -19,8 +22,15 @@ const ledNames: Record<SafetyLevel, string> = {
 };
 
 /** Carte résumant l'état du boîtier : connexion et couleur des LEDs. */
-export function DeviceCard({ deviceId, status, level }: Props) {
-  const ledColor = getSafetyColors(level).solid;
+export function DeviceCard({ deviceId, connection, status, level }: Props) {
+  // Texte à afficher quand on ne peut pas montrer l'état du boîtier.
+  // L'ordre compte : sans broker, on ne sait rien du boîtier.
+  let unavailable: string | null = null;
+  if (connection === "connecting") unavailable = "Connexion au broker…";
+  else if (connection === "offline") unavailable = "App non connectée au broker";
+  else if (status === null) unavailable = "En attente du boîtier…";
+  // Hors ligne : on ne connaît plus la couleur réelle des LEDs.
+  else if (!status.online) unavailable = "Hors ligne";
 
   return (
     <View style={styles.card}>
@@ -31,16 +41,17 @@ export function DeviceCard({ deviceId, status, level }: Props) {
       <View style={styles.texts}>
         <Text style={styles.title}>Boîtier {deviceId}</Text>
 
-        {status.online ? (
+        {unavailable !== null || status === null || !status.online ? (
+          <Text style={styles.caption}>{unavailable}</Text>
+        ) : (
           <View style={styles.row}>
-            <View style={[styles.dot, { backgroundColor: ledColor }]} />
+            {level !== null && (
+              <View style={[styles.dot, { backgroundColor: getSafetyColors(level).solid }]} />
+            )}
             <Text style={styles.caption}>
-              Connecté · LED {ledNames[level]} · v{status.fw}
+              Connecté · LED {level !== null ? ledNames[level] : "inconnue"} · v{status.fw}
             </Text>
           </View>
-        ) : (
-          // Hors ligne : on ne connaît plus la couleur réelle des LEDs.
-          <Text style={styles.caption}>Hors ligne</Text>
         )}
       </View>
 

@@ -20,6 +20,12 @@ export const TELEMETRY_INTERVAL_MS = Number(process.env.INTERVAL_MS ?? 5000);
  */
 export const KEEPALIVE_S = 10;
 
+/**
+ * Scénario météo au démarrage (normal, cold, humid, storm). Pratique pour
+ * tester sans clavier, par exemple :  SCENARIO=storm npm start
+ */
+export const INITIAL_SCENARIO = process.env.SCENARIO ?? "normal";
+
 /** Version du firmware simulé, envoyée dans le message `status`. */
 export const FIRMWARE_VERSION = "0.1.0-sim";
 
