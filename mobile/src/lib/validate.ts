@@ -10,6 +10,7 @@
  * TypeScript sait ensuite que la valeur a le bon type.
  */
 import type { Alert, DeviceState, DeviceStatus, LevelReason, SafetyLevel, Telemetry } from "@/types/mqtt";
+import type { ShareAlert, SharedPosition, ShareStatus } from "@/types/share";
 
 const LEVELS: SafetyLevel[] = ["green", "orange", "red"];
 const REASONS: LevelReason[] = ["temp_low", "temp_high", "hum_high", "storm"];
@@ -76,6 +77,65 @@ export function isAlert(value: unknown): value is Alert {
     isObject(value.data) &&
     isNumber(value.data.press_drop_hpa) &&
     isNumber(value.data.window_min)
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Espace de partage (T9, T10) : messages publiés par l'app d'une AUTRE personne.
+// ---------------------------------------------------------------------------
+
+const ACTIVITIES = ["run", "hike", "fishing"];
+const POLICIES = ["never", "alert", "always"];
+
+function isPositionOrNull(value: unknown): value is SharedPosition | null {
+  if (value === null) return true;
+  return (
+    isObject(value) &&
+    isNumber(value.lat) &&
+    Math.abs(value.lat) <= 90 &&
+    isNumber(value.lon) &&
+    Math.abs(value.lon) <= 180 &&
+    isNumber(value.acc_m) &&
+    isNumber(value.ts)
+  );
+}
+
+/** Un nom affichable : du texte, pas trop long (il est affiché tel quel chez le proche). */
+function isName(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 40;
+}
+
+/** T9 — statut partagé par un sportif. */
+export function isShareStatus(value: unknown): value is ShareStatus {
+  if (!isObject(value) || !isNumber(value.ts) || !isName(value.name)) return false;
+  if (value.active === false) return true;
+  return (
+    value.active === true &&
+    typeof value.session_id === "string" &&
+    ACTIVITIES.includes(value.activity as string) &&
+    isNumber(value.started_ts) &&
+    (value.expected_return_ts === null || isNumber(value.expected_return_ts)) &&
+    isLevel(value.level) &&
+    Array.isArray(value.reasons) &&
+    value.reasons.every((reason) => REASONS.includes(reason as LevelReason)) &&
+    (value.home === null ||
+      (isObject(value.home) && isNumber(value.home.distance_km) && isNumber(value.home.eta_min))) &&
+    isPositionOrNull(value.position) &&
+    POLICIES.includes(value.position_policy as string)
+  );
+}
+
+/** T10 — alerte, SOS ou « tout va bien » relayé par un sportif. */
+export function isShareAlert(value: unknown): value is ShareAlert {
+  return (
+    isObject(value) &&
+    typeof value.id === "string" &&
+    isNumber(value.ts) &&
+    (value.type === "storm" || value.type === "sos" || value.type === "ok") &&
+    isLevel(value.level) &&
+    typeof value.message === "string" &&
+    value.message.length <= 200 &&
+    isPositionOrNull(value.position)
   );
 }
 

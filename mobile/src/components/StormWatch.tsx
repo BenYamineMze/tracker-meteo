@@ -31,7 +31,7 @@ const RED_COMMAND_DURATION_S = 30 * 60;
  */
 export function StormWatch() {
   const { connection, history, lastAlert, publish, raiseAlert } = useMqtt();
-  const { positions } = useSession();
+  const { positions, session } = useSession();
   // Heure de la dernière alerte émise par CE téléphone (garde-fou si le broker est lent).
   const lastRaisedRef = useRef(0);
 
@@ -41,7 +41,10 @@ export function StormWatch() {
   }, []);
 
   useEffect(() => {
-    if (connection !== "connected") return;
+    // Garde-fou (D18) : seul l'appareil qui mène la sortie surveille l'orage.
+    // Sinon, la tablette d'un proche déclencherait elle aussi des alertes et des
+    // commandes pour un boîtier qui n'est pas le sien.
+    if (connection !== "connected" || session === null) return;
 
     // Pendant une sortie, la pression est corrigée de l'altitude GPS : une montée
     // ne déclenche pas de fausse alerte. Hors sortie, on garde la pression brute.

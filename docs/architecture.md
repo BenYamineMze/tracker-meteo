@@ -149,7 +149,7 @@ Les valeurs sont provisoires (voir *Questions ouvertes* dans `decisions.md`).
 }
 ```
 
-`type` vaut `storm` (orage détecté par l'app) ou `sos` (appel à l'aide déclenché par le sportif). Un SOS est aussi publié ici pour être historisé par le bridge.
+`type` vaut `storm` (orage détecté par l'app). Les SOS ne passent pas par ici : ils sont publiés sur T10 (`share/{code}/alert`), que le bridge pourra aussi historiser.
 
 ### T7 — `session`
 

@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { MetricTile } from "@/components/MetricTile";
@@ -12,8 +13,9 @@ import { colors, getSafetyColors, radius, spacing, typography } from "@/constant
 import { useActivity } from "@/context/ActivityContext";
 import { useMqtt } from "@/context/MqttContext";
 import { useSession, type ActiveSession } from "@/context/SessionContext";
+import { useShare } from "@/context/ShareContext";
 import { useNow } from "@/hooks/useNow";
-import { formatClock, formatDuration, formatSigned, formatTime } from "@/lib/format";
+import { formatAgo, formatClock, formatDuration, formatSigned, formatTime } from "@/lib/format";
 import { averageSpeedKmh, homeEstimate, trackDistanceKm, type LatLon } from "@/lib/geo";
 import type { Position } from "@/types/mqtt";
 import { analyzePressure } from "@/lib/pressure";
@@ -63,7 +65,10 @@ type ActiveProps = {
 function ActiveSortie({ session, positions, home, onEnd }: ActiveProps) {
   const { profiles } = useActivity();
   const { telemetry, history } = useMqtt();
+  const { sendSos, sendOk, policy } = useShare();
   const now = useNow();
+  // Dernier message envoyé aux proches, pour confirmer l'envoi à l'écran.
+  const [sent, setSent] = useState<{ type: "sos" | "ok"; ts: number } | null>(null);
   const info = activities[session.activity];
 
   // Tendance de pression → risque d'orage (D7), même calcul que la surveillance
@@ -183,6 +188,39 @@ function ActiveSortie({ session, positions, home, onEnd }: ActiveProps) {
         </Text>
       </View>
 
+      {/* Messages aux proches (T10). Le SOS demande un appui long : pas de déclenchement par erreur. */}
+      <View style={styles.proches}>
+        <Pressable
+          style={({ pressed }) => [styles.sosButton, pressed && styles.pressed]}
+          onLongPress={() => {
+            sendSos();
+            setSent({ type: "sos", ts: Math.floor(Date.now() / 1000) });
+          }}
+          delayLongPress={1000}
+          accessibilityLabel="SOS : maintenir pour prévenir tes proches"
+        >
+          <Ionicons name="alert-circle" size={20} color={getSafetyColors("red").text} />
+          <Text style={[styles.sosText, { color: getSafetyColors("red").text }]}>SOS (maintenir)</Text>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.okButton, pressed && styles.pressed]}
+          onPress={() => {
+            sendOk();
+            setSent({ type: "ok", ts: Math.floor(Date.now() / 1000) });
+          }}
+        >
+          <Ionicons name="checkmark-circle-outline" size={20} color={colors.textPrimary} />
+          <Text style={styles.okText}>Tout va bien</Text>
+        </Pressable>
+      </View>
+      {sent !== null && (
+        <Text style={styles.cardHint}>
+          {sent.type === "sos" ? "SOS envoyé à tes proches" : "« Tout va bien » envoyé"} ·{" "}
+          {formatAgo(now - sent.ts)}
+          {sent.type === "sos" && policy !== "never" && " · ta position est partagée jusqu'à la fin de la sortie"}
+        </Text>
+      )}
+
       {/* Publie la fin de sortie (T7, reason: "user") */}
       <Pressable
         style={({ pressed }) => [styles.mainButton, pressed && styles.pressed]}
@@ -290,6 +328,38 @@ const styles = StyleSheet.create({
   cardHint: {
     ...typography.label,
     color: colors.textMuted,
+  },
+  proches: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  sosButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    backgroundColor: getSafetyColors("red").background,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.md,
+  },
+  sosText: {
+    ...typography.body,
+    fontWeight: "600",
+  },
+  okButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.md,
+  },
+  okText: {
+    ...typography.body,
+    color: colors.textPrimary,
   },
   mainButton: {
     flexDirection: "row",

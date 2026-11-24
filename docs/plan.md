@@ -13,20 +13,13 @@
 - [x] Alerte orage automatique : alerte, commande rouge, notification, écran d'alerte (D12)
 - [x] Sortie réelle : GPS, début et fin (T7) avec heure de retour, positions (T8), trace réelle, pression corrigée de l'altitude, maison sur le téléphone, mode démo (D16)
 - [x] Faux boîtier : arrêt en cas de doublon d'identifiant (D17)
+- [x] Suivi par les proches : code et lien de suivi, réglage de position, statut partagé, onglet Proches, écran à la maison, alertes relayées, SOS et « Tout va bien », garde-fous multi-appareils (D13 à D15, D18)
 
 ## À faire, dans l'ordre
 
-### A. Sortie réelle — reste à vérifier
+### Reste à vérifier sur téléphone
 - [ ] Test sur téléphone avec le vrai GPS (dehors, quelques minutes de marche)
-
-### D. Suivi par les proches (D13, D14, D15)
-- [ ] Code de partage (génération, affichage, renouvellement)
-- [ ] Réglage du partage de position : jamais / en cas d'alerte (défaut) / toujours
-- [ ] Publication du statut partagé (T9) : activité, niveau, maison, position
-- [ ] Onglet « Proches » : ajouter un code, liste des personnes suivies, statut, retard
-- [ ] Alertes relayées aux proches (T10), avec position
-- [ ] Boutons SOS et « Tout va bien »
-- [ ] Vérification dans la version navigateur (proche sans l'app)
+- [ ] Test du suivi : téléphone (sportif) + navigateur ou tablette sur le même Wi-Fi (proche), dont le SOS par appui long
 
 ### B. Historisation
 - [ ] Choix de la base (TimescaleDB ou InfluxDB)

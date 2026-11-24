@@ -152,6 +152,20 @@ Il est mis à jour à chaque décision importante.
 - **Vérifié** avec deux boîtiers de test sur un identifiant dédié : le premier s'arrête en 2 s, le second continue normalement.
 - **À retenir pour le vrai boîtier :** chaque boîtier doit avoir un identifiant unique ; en séance 7, l'authentification par boîtier l'imposera.
 
+## D18 — Suivi par les proches : mise en œuvre et garde-fous multi-appareils
+*Date : 23/11/2026*
+
+- **Mise en œuvre :** `ShareContext` (côté sportif : code, prénom, réglage de position, statut T9, relais des alertes, SOS et « Tout va bien » en T10) ; `FollowContext` (côté proche : liste des codes suivis, notifications) ; onglet **Proches** ; route `/suivre/{code}` = **écran à la maison** grand format, ouvert depuis un lien.
+- **Code de partage :** 8 caractères tirés par le générateur **cryptographique** du téléphone (`expo-crypto`), alphabet sans caractères ambigus (0/O, 1/I/L). `Math.random()` est prévisible : un code devinable donnerait accès à la sortie de quelqu'un.
+- **SOS :** appui long d'une seconde, pour éviter un déclenchement dans la poche. Il rend la position visible jusqu'à la fin de la sortie (en mode « en cas d'alerte »). Publié sur T10 uniquement.
+- **Messages des autres vérifiés :** le proche valide chaque statut et chaque alerte reçus (`isShareStatus`, `isShareAlert`), y compris la longueur du prénom et du message affichés.
+- **Garde-fous multi-appareils** (plusieurs appareils peuvent ouvrir l'app en même temps : téléphone du sportif, tablette d'un proche, deuxième appareil du sportif) :
+  - le profil de seuils (T5) n'est publié que par l'appareil où l'utilisateur l'a choisi ou qui mène une sortie ;
+  - la surveillance d'orage (D12) ne tourne que sur l'appareil qui mène une sortie ;
+  - « pas de sortie en cours » (T9) n'est publié qu'à la fin d'une sortie sur cet appareil ou après une action de l'utilisateur, jamais à la simple connexion.
+- **Vérifié** dans le navigateur avec deux onglets (sportif + écran à la maison) : prénom et sortie affichés, « Tout va bien » et SOS reçus en quelques secondes avec lien vers la carte, retard et absence de nouvelles détectés chez le proche, aucun écrasement du statut par le second onglet.
+- **Limites :** le lien de suivi ne fonctionne que sur le même Wi-Fi que le Mac (développement) ; pour un proche à l'extérieur, il faudrait héberger l'app web et un broker sécurisé (TLS, authentification). Les notifications du proche ne s'affichent qu'app ouverte (pas de push). Tant que le broker est ouvert, un abonnement à `share/#` verrait tous les partages : à fermer par les ACL en séance 7.
+
 ---
 
 ## Questions ouvertes

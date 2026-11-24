@@ -16,6 +16,7 @@ const icons: Record<string, IconName> = {
   index: "home-outline",
   sortie: "map-outline",
   historique: "time-outline",
+  proches: "people-outline",
   reglages: "options-outline",
 };
 
