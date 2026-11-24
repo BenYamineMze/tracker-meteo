@@ -25,6 +25,11 @@ type SessionContextValue = {
   session: ActiveSession | null;
   /** Points de la sortie en cours (déjà filtrés : précision suffisante). */
   positions: Position[];
+  /**
+   * Dernier point reçu du GPS, MÊME s'il était trop imprécis pour être gardé.
+   * Sert à expliquer à l'utilisateur pourquoi la trace ne se dessine pas.
+   */
+  lastFix: Fix | null;
   /** Démarre une sortie. Peut échouer (position refusée) : l'erreur est renvoyée à l'écran. */
   start: (expectedReturnTs: number | null) => Promise<void>;
   /** Termine la sortie : `user` (normal) ou `alert` (interrompue par une alerte). */
@@ -58,6 +63,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const [session, setSession] = useState<ActiveSession | null>(null);
   const [positions, setPositions] = useState<Position[]>([]);
+  const [lastFix, setLastFix] = useState<Fix | null>(null);
   const [finished, setFinished] = useState<SessionSummary[]>([]);
   const [locationMode, setLocationModeState] = useState<LocationMode>("gps");
   const [home, setHomeState] = useState<LatLon | null>(null);
@@ -102,7 +108,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   /** Nouveau point de position : on le garde s'il est assez précis, et on le publie. */
   const addFix = (fix: Fix) => {
     const current = sessionRef.current;
-    if (!current || fix.acc_m > MAX_ACCURACY_M) return;
+    if (!current) return;
+    // On retient toujours le dernier point, pour pouvoir afficher la précision du GPS…
+    setLastFix(fix);
+    // … mais on n'enregistre et ne publie que les points assez précis.
+    if (fix.acc_m > MAX_ACCURACY_M) return;
     const position: Position = { session_id: current.session_id, ...fix };
     positionsRef.current = [...positionsRef.current, position];
     setPositions(positionsRef.current);
@@ -128,6 +138,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     tempRef.current = { sum: 0, count: 0 };
     setSession(newSession);
     setPositions([]);
+    setLastFix(null);
 
     const startEvent: SessionEvent = {
       event: "start",
@@ -183,6 +194,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     positionsRef.current = [];
     setSession(null);
     setPositions([]);
+    setLastFix(null);
   };
 
   const setLocationMode = (mode: LocationMode) => {
@@ -205,6 +217,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       value={{
         session,
         positions,
+        lastFix,
         start,
         end,
         finished,

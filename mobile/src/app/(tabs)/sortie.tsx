@@ -16,7 +16,8 @@ import { useSession, type ActiveSession } from "@/context/SessionContext";
 import { useShare } from "@/context/ShareContext";
 import { useNow } from "@/hooks/useNow";
 import { formatAgo, formatClock, formatDuration, formatSigned, formatTime } from "@/lib/format";
-import { averageSpeedKmh, homeEstimate, trackDistanceKm, type LatLon } from "@/lib/geo";
+import { averageSpeedKmh, homeEstimate, MAX_ACCURACY_M, trackDistanceKm, type LatLon } from "@/lib/geo";
+import type { Fix, LocationMode } from "@/lib/location";
 import type { Position } from "@/types/mqtt";
 import { analyzePressure } from "@/lib/pressure";
 import { evaluate, worstLevel, type Evaluation } from "@/lib/safety";
@@ -54,6 +55,31 @@ export default function SortieScreen() {
   return <ActiveSortie onEnd={() => end("user")} home={home} positions={positions} session={session} />;
 }
 
+/**
+ * Message sur l'état du GPS, affiché sous la trace.
+ * - pas encore de signal ;
+ * - signal trop imprécis (fréquent à l'intérieur) : les points sont écartés ;
+ * - un seul point : la trace n'apparaît qu'en se déplaçant (un point tous les 10 m) ;
+ * - sinon : précision actuelle et nombre de points.
+ */
+function gpsStatus(lastFix: Fix | null, count: number, mode: LocationMode): { ok: boolean; message: string } {
+  if (mode === "demo") return { ok: true, message: `Parcours de démonstration · ${count} points` };
+  if (lastFix === null) return { ok: true, message: "Recherche du signal GPS…" };
+  if (lastFix.acc_m > MAX_ACCURACY_M) {
+    return {
+      ok: false,
+      message: `Position trop imprécise (± ${lastFix.acc_m} m) : les points ne sont pas enregistrés. Sors à l'extérieur, loin des bâtiments.`,
+    };
+  }
+  if (count <= 1) {
+    return {
+      ok: true,
+      message: `Position trouvée (± ${lastFix.acc_m} m). La trace se dessine quand tu te déplaces : un point tous les 10 m.`,
+    };
+  }
+  return { ok: true, message: `GPS ± ${lastFix.acc_m} m · ${count} points` };
+}
+
 type ActiveProps = {
   session: ActiveSession;
   positions: Position[];
@@ -65,6 +91,7 @@ type ActiveProps = {
 function ActiveSortie({ session, positions, home, onEnd }: ActiveProps) {
   const { profiles } = useActivity();
   const { telemetry, history } = useMqtt();
+  const { lastFix, locationMode } = useSession();
   const { sendSos, sendOk, policy } = useShare();
   const now = useNow();
   // Dernier message envoyé aux proches, pour confirmer l'envoi à l'écran.
@@ -89,6 +116,7 @@ function ActiveSortie({ session, positions, home, onEnd }: ActiveProps) {
 
   const last = positions[positions.length - 1];
   const distance = trackDistanceKm(positions);
+  const gps = gpsStatus(lastFix, positions.length, locationMode);
   const altitude = last?.alt_m ?? null;
   const homeInfo = last && home ? homeEstimate(last, home, session.activity, averageSpeedKmh(positions)) : null;
 
@@ -128,9 +156,20 @@ function ActiveSortie({ session, positions, home, onEnd }: ActiveProps) {
         <TrackMap positions={positions} />
       ) : (
         <View style={styles.waitingMap}>
-          <Text style={styles.cardHint}>Recherche de la position…</Text>
+          <Ionicons name="locate-outline" size={24} color={colors.textMuted} />
         </View>
       )}
+      {/* Explique ce que fait le GPS : sans ça, un cadre vide avec un point ne veut rien dire. */}
+      <View style={styles.row}>
+        <Ionicons
+          name={gps.ok ? "navigate-circle-outline" : "warning-outline"}
+          size={16}
+          color={gps.ok ? colors.textSecondary : getSafetyColors("orange").text}
+        />
+        <Text style={[styles.cardHint, { flex: 1 }, !gps.ok && { color: getSafetyColors("orange").text }]}>
+          {gps.message}
+        </Text>
+      </View>
 
       <View style={styles.tiles}>
         <MetricTile label="Distance" icon="navigate-outline" value={distance} unit="km" decimals={2} />
