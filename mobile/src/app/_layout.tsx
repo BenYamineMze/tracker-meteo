@@ -33,6 +33,8 @@ export default function RootLayout() {
                 <Stack.Screen name="alerte" options={{ presentation: "fullScreenModal" }} />
                 {/* Écran à la maison, ouvert depuis un lien de suivi. */}
                 <Stack.Screen name="suivre/[code]" />
+                {/* Détail d'une sortie, ouvert depuis l'Historique. */}
+                <Stack.Screen name="sorties/[id]" />
               </Stack>
             </FollowProvider>
           </ShareProvider>

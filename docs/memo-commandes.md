@@ -1,0 +1,227 @@
+# Mémo des commandes
+
+Les commandes du quotidien, dans l'ordre où on les utilise. Tous les chemins partent de la racine du
+dépôt (`~/tracker-meteo`). Les explications détaillées sont dans les README de chaque dossier et dans
+[`explications.md`](explications.md).
+
+> Les secrets (mots de passe, jeton admin, token InfluxDB) ne figurent jamais ici : on les **lit** dans
+> leur fichier quand on en a besoin, sans les copier ailleurs.
+
+---
+
+## 1. Démarrer toute la chaîne (démo)
+
+Avant tout : le Mac et le boîtier sont sur le **partage de connexion de l'iPhone**, avec « Optimiser la
+compatibilité » activé (le boîtier ne capte que le 2,4 GHz). Adresse du Mac attendue : `172.20.10.2`.
+
+```bash
+ipconfig getifaddr en0                       # doit afficher 172.20.10.2
+```
+
+| Ordre | Quoi | Commande (un terminal chacun) |
+|---|---|---|
+| 1 | Broker sécurisé | `cd backend/secure/mosquitto && docker compose up -d` |
+| 2 | Service d'enrôlement | `cd backend/secure/enrollment_service && M2DFS_MQTT_HOST=172.20.10.2 ../.venv/bin/python enroll.py serve` |
+| 3 | Historique (InfluxDB + Grafana) | `cd backend/history && docker compose up -d` |
+| 4 | Service d'historique | `cd backend/history && .venv/bin/python historian.py` |
+| 4 bis | API de l'onglet Historique | `cd backend/history && .venv/bin/python api.py` |
+| 5 | App mobile | `cd mobile && npx expo start` |
+| 6 | Boîtier | brancher la carte en USB (il se connecte seul en 20 à 40 s) |
+| 7 | Moniteur série (optionnel) | `arduino-cli monitor -p /dev/cu.usbmodemE83DC1ECC3B02 -c baudrate=115200` |
+
+Vérifier que tout tourne :
+
+```bash
+docker ps --format '{{.Names}}  {{.Status}}'   # m2dfs-secured-v3, tracker-influxdb, tracker-grafana
+```
+
+---
+
+## 2. Broker sécurisé (`backend/secure/mosquitto`)
+
+```bash
+cd backend/secure/mosquitto
+docker compose up -d                           # démarrer
+docker compose down                            # arrêter
+docker logs -f m2dfs-secured-v3                # journaux (connexions, refus)
+docker kill -s HUP m2dfs-secured-v3            # relire ACL et mots de passe sans couper les clients
+```
+
+| Port (Mac) | Pour qui | Sécurité |
+|---|---|---|
+| `8884` | boîtiers, `historian`, outils du lab | mTLS (certificat client) |
+| `9443` | apps (téléphone, navigateur) | WSS + identifiant / mot de passe |
+
+**Comptes de l'app** (port 9443) :
+
+```bash
+cd backend/secure/mosquitto
+./add-app-user.sh mze                          # créer ou changer un mot de passe (saisi au clavier)
+```
+
+Les droits de chaque compte se règlent dans `acl-app`, puis `docker kill -s HUP m2dfs-secured-v3`.
+
+---
+
+## 3. Enrôlement des boîtiers (`backend/secure/enrollment_service`)
+
+```bash
+cd backend/secure/enrollment_service
+M2DFS_MQTT_HOST=172.20.10.2 ../.venv/bin/python enroll.py serve   # service (8443) + page admin (8444)
+../.venv/bin/python enroll.py list                                 # demandes et boîtiers approuvés
+../.venv/bin/python enroll.py approve <début de l'empreinte>       # approuver (8 h par défaut)
+../.venv/bin/python enroll.py approve <empreinte> --hours 48       # certificat plus long (48 h max)
+../.venv/bin/python enroll.py reject <empreinte>                   # refuser une demande
+../.venv/bin/python enroll.py revoke box-01                        # retirer les droits d'un boîtier
+```
+
+- Page admin : http://172.20.10.2:8444/admin, avec le **jeton admin**, à lire dans le fichier :
+  `cat backend/secure/enrollment_service/admin.token`
+- **Toujours** comparer l'empreinte de la page avec celle du moniteur série du boîtier avant d'approuver.
+
+**Certificat expiré** (le moniteur affiche `! Certificat expire`) :
+
+```bash
+../.venv/bin/python enroll.py revoke box-01
+```
+
+Puis RESET du boîtier, et nouvelle approbation de son empreinte (la même, puisque la clé est conservée).
+
+**Changement d'adresse IP du Mac** (autre réseau) : voir `backend/secure/TRACKER.md` (regénérer les
+certificats du serveur avec `EXTRA_SAN`).
+
+---
+
+## 4. Boîtier (Arduino UNO R4 WiFi, `firmware/uno-r4`)
+
+```bash
+cd firmware/uno-r4
+arduino-cli board list                                             # trouver le port de la carte
+arduino-cli compile --fqbn arduino:renesas_uno:unor4wifi tracker_box
+arduino-cli compile --fqbn arduino:renesas_uno:unor4wifi -u -p /dev/cu.usbmodemE83DC1ECC3B02 tracker_box   # compiler + téléverser
+arduino-cli monitor -p /dev/cu.usbmodemE83DC1ECC3B02 -c baudrate=115200                                   # moniteur série (Ctrl+C pour quitter)
+```
+
+**Touches dans le moniteur série** (taper la lettre puis Entrée) :
+
+| Touche | Effet |
+|---|---|
+| `r` | mesures **réelles** du DHT11 (pression simulée, stable) |
+| `n` | scénario simulé normal |
+| `f` | scénario simulé froid |
+| `h` | scénario simulé chaud et humide |
+| `s` | orage : la pression chute (en mode réel, température et humidité restent réelles) |
+| `c` | efface la commande reçue de l'app (retour au calcul du boîtier) |
+
+**Sketchs de test** (remplacent temporairement le firmware, à remettre ensuite) :
+
+| Sketch | Sert à |
+|---|---|
+| `hello_matrix` | vérifier la carte (texte qui défile) |
+| `hello_leds` | vérifier le câblage des LEDs (9 vert, 10 orange, 11 rouge) |
+| `hello_dht` | diagnostiquer le DHT11 sur D2 (réponse du capteur, impulsion par impulsion) |
+
+Câblage du DHT11 : `+` → 5V, `out` → D2, `−` → GND (se fier au marquage du module, pas aux couleurs des fils).
+
+---
+
+## 5. Application mobile (`mobile`)
+
+```bash
+cd mobile
+npx expo start                                 # puis scanner le QR code avec Expo Go
+```
+
+Dans le terminal d'Expo : `r` recharge l'app, `w` l'ouvre dans le navigateur, `j` ouvre le débogueur.
+
+```bash
+npx tsc --noEmit                               # vérifier les types
+npx eslint src                                 # vérifier le code
+npx expo login                                 # si Expo Go affiche une erreur de connexion
+```
+
+Connexion au broker : onglet **Réglages > Compte** (identifiant et mot de passe du compte d'app).
+
+---
+
+## 6. Historique (`backend/history`)
+
+```bash
+cd backend/history
+docker compose up -d                           # InfluxDB (8086) + Grafana (3001)
+docker compose down                            # arrêter (les données sont gardées)
+.venv/bin/python historian.py                  # enregistrer les messages MQTT dans InfluxDB
+.venv/bin/python historian.py rebuild          # recalculer les résumés de sortie
+.venv/bin/python api.py                        # API HTTPS de l'onglet Historique (port 8445)
+curl --cacert ../secure/mosquitto/tls/certs/ca.crt https://localhost:8445/v1/health   # l'API répond ?
+```
+
+- Grafana : http://localhost:3001, tableau de bord « Tracker Météo ».
+  Le compte est dans `.env` : `grep GRAFANA backend/history/.env`
+- InfluxDB : http://localhost:8086 (compte dans `.env`).
+
+**Requête Flux en ligne de commande :**
+
+```bash
+cd backend/history
+set -a; . ./.env; set +a
+docker exec tracker-influxdb influx query --org "$INFLUX_ORG" --token "$INFLUX_TOKEN" \
+  'from(bucket:"meteo") |> range(start:-1h) |> filter(fn:(r) => r._measurement == "telemetry" and r._field == "temp_c") |> last()'
+```
+
+---
+
+## 7. Outils de développement (sans matériel)
+
+```bash
+cd backend && docker compose up -d             # broker de DÉVELOPPEMENT, non sécurisé (1883 / 9001)
+cd firmware/simulator && npm start             # faux boîtier sur ce broker
+SCENARIO=storm npm start                       # faux boîtier qui démarre en orage
+```
+
+Le faux boîtier et le vrai utilisent le même identifiant (`box-01`) : n'en lancer **qu'un seul** à la fois,
+sinon le broker les déconnecte à tour de rôle.
+
+---
+
+## 8. Vérifier la sécurité
+
+```bash
+cd backend/secure/scripts
+M2DFS_MQTT_HOST=localhost ../.venv/bin/python acl_check.py box-test     # droits d'un boîtier
+../.venv/bin/python app_access_check.py <mdp de mze> <mdp de proche>    # droits des comptes d'app
+```
+
+`app_access_check.py` prend les mots de passe en argument : ils restent dans l'historique du terminal.
+L'effacer ensuite (`history -c`) ou taper un espace avant la commande.
+
+---
+
+## 9. Dépannage rapide
+
+| Symptôme | Cause probable | Solution |
+|---|---|---|
+| `Serial port busy` au téléversement | le moniteur série est ouvert | `Ctrl+C` dans le moniteur, puis relancer |
+| `No device found` au téléversement | le pont USB de la carte est bloqué | débrancher l'USB 5 s, rebrancher, relancer |
+| `! Wi-Fi injoignable` | partage en 5 GHz, ou écran du partage fermé | « Optimiser la compatibilité » + ouvrir l'écran Partage de connexion, puis RESET |
+| `Service injoignable` (enrôlement) | le Mac a changé de réseau | `ipconfig getifaddr en0` doit donner `172.20.10.2` |
+| `! Certificat expire` | certificat de 8 h dépassé | `revoke box-01`, RESET, réapprouver |
+| LED clignote, fausses alertes | deux boîtiers avec le même identifiant | arrêter le faux boîtier |
+| LED rouge alors que tout est calme | commande de l'app encore active (30 min) | touche `c`, ou attendre, ou RESET |
+| `! DHT11 : lecture impossible` | câblage du capteur | vérifier `+` 5V / `out` D2 / `−` GND, puis `r` |
+| L'app affiche « Déconnecté » | broker arrêté, compte absent, ou CA non approuvée sur l'iPhone | `docker ps`, Réglages > Compte, profil de la CA |
+| Grafana vide | `historian.py` arrêté | le relancer (les données manquantes sont perdues) |
+| Historique de l'app : « Serveur d'historique injoignable » | `api.py` arrêté, ou pare-feu du Mac | lancer `api.py` ; autoriser Python dans le pare-feu |
+| Une sortie manque dans l'historique | `historian.py` arrêté à la fin de la sortie | `historian.py rebuild` |
+
+---
+
+## 10. Git
+
+```bash
+git status                                     # avant chaque commit : aucun secret dans la liste
+git add <fichiers> && git commit -m "type: message"
+```
+
+Ne jamais commiter : `secrets.h`, `ca_pin.h`, `passwd`, `tls/private`, `tls/certs`, `admin.token`,
+`state_store.json`, `.env`, `.venv`. Les `.gitignore` les excluent déjà : vérifier quand même.

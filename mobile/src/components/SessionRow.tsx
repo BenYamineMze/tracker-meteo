@@ -35,7 +35,9 @@ export function SessionRow({ session }: Props) {
       <View style={styles.right}>
         {/* Pastille : niveau le plus grave atteint pendant la sortie */}
         <View style={[styles.dot, { backgroundColor: getSafetyColors(session.max_level).solid }]} />
-        <Text style={styles.caption}>{Math.round(session.avg_temp_c)}°</Text>
+        <Text style={styles.caption}>
+          {session.avg_temp_c === null ? "–" : `${Math.round(session.avg_temp_c)}°`}
+        </Text>
       </View>
     </View>
   );

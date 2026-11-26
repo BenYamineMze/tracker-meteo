@@ -1,0 +1,5 @@
+# Secrets (mots de passe, token InfluxDB)
+.env
+# Environnement Python du service historian
+.venv/
+__pycache__/

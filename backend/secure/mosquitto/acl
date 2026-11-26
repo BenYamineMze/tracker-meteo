@@ -19,3 +19,7 @@ topic write devices/box-01/status
 topic write devices/box-01/state
 topic read  devices/box-01/cmd
 topic read  devices/box-01/config/thresholds
+
+# ── Historian : enregistrement de l'historique (ajouté à la main, aussi dans enroll.py)
+user historian
+topic read devices/#

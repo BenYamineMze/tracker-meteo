@@ -1,0 +1,641 @@
+{
+  "title": "Tracker Météo",
+  "uid": "tracker-meteo",
+  "tags": [
+    "tracker"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "10s",
+  "templating": {
+    "list": [
+      {
+        "name": "device",
+        "label": "Boîtier",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "tracker-influx"
+        },
+        "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"meteo\", tag: \"device\")",
+        "refresh": 1,
+        "current": {
+          "text": "box-01",
+          "value": "box-01"
+        },
+        "includeAll": false,
+        "multi": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Température",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "from(bucket: \"meteo\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"temp_c\" and r.device == \"${device}\") |> keep(columns: [\"_time\", \"_value\"]) |> last()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "id": 1,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Humidité",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "from(bucket: \"meteo\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"hum_pct\" and r.device == \"${device}\") |> keep(columns: [\"_time\", \"_value\"]) |> last()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "id": 2,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Pression",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "from(bucket: \"meteo\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"press_hpa\" and r.device == \"${device}\") |> keep(columns: [\"_time\", \"_value\"]) |> last()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pressurehpa",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "id": 3,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      }
+    },
+    {
+      "type": "state-timeline",
+      "title": "Boîtier en ligne",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "data = from(bucket: \"meteo\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"status\" and r._field == \"online\" and r.device == \"${device}\") |> map(fn: (r) => ({r with _value: if r._value then 1 else 0})) |> group() |> sort(columns: [\"_time\"]) |> keep(columns: [\"_time\", \"_value\"])\nlast = data |> last() |> map(fn: (r) => ({r with _time: v.timeRangeStop}))\nunion(tables: [data, last]) |> sort(columns: [\"_time\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "En ligne",
+                  "color": "green"
+                },
+                "0": {
+                  "text": "Hors ligne",
+                  "color": "text"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "id": 4,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      }
+    },
+    {
+      "type": "state-timeline",
+      "title": "Couleur des LEDs du boîtier",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "data = from(bucket: \"meteo\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"led_state\" and r._field == \"level\" and r.device == \"${device}\") |> group() |> sort(columns: [\"_time\"]) |> keep(columns: [\"_time\", \"_value\"])\nlast = data |> last() |> map(fn: (r) => ({r with _time: v.timeRangeStop}))\nunion(tables: [data, last]) |> sort(columns: [\"_time\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Vert",
+                  "color": "green"
+                },
+                "1": {
+                  "text": "Orange",
+                  "color": "orange"
+                },
+                "2": {
+                  "text": "Rouge",
+                  "color": "red"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "auto",
+        "mergeValues": true,
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 4
+      },
+      "id": 5,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      },
+      "description": "Couleur réellement affichée par le boîtier. Le boîtier ne publie qu'aux changements : la dernière couleur est prolongée jusqu'à maintenant."
+    },
+    {
+      "type": "timeseries",
+      "title": "Température (°C)",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "from(bucket: \"meteo\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"temp_c\" and r.device == \"${device}\") |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 8
+      },
+      "id": 6,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Humidité (%)",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "from(bucket: \"meteo\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"hum_pct\" and r.device == \"${device}\") |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 8,
+        "w": 8,
+        "h": 8
+      },
+      "id": 7,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Pression (hPa)",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "from(bucket: \"meteo\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"press_hpa\" and r.device == \"${device}\") |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pressurehpa",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 8,
+        "w": 8,
+        "h": 8
+      },
+      "id": 8,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Tendance de pression (hPa par heure) : orage sous -2",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "from(bucket: \"meteo\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"telemetry\" and r._field == \"press_hpa\" and r.device == \"${device}\") |> keep(columns: [\"_time\", \"_value\"]) |> aggregateWindow(every: 1m, fn: mean, createEmpty: false) |> derivative(unit: 1h, nonNegative: false)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": -2
+              },
+              {
+                "color": "transparent",
+                "value": -1
+              }
+            ]
+          },
+          "custom": {
+            "lineWidth": 2,
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "id": 9,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Alertes",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "from(bucket: \"meteo\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"alerts\" and r.device == \"${device}\") |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") |> group() |> keep(columns: [\"_time\", \"level\", \"message\", \"press_drop_hpa\"]) |> sort(columns: [\"_time\"], desc: true)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "id": 10,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Sorties (début / fin)",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "from(bucket: \"meteo\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"sessions\" and r.device == \"${device}\") |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") |> group() |> keep(columns: [\"_time\", \"event\", \"activity\", \"session_id\", \"reason\"]) |> sort(columns: [\"_time\"], desc: true)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 9
+      },
+      "id": 11,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      }
+    },
+    {
+      "type": "geomap",
+      "title": "Traces GPS (conservées 7 jours)",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "tracker-influx"
+          },
+          "query": "from(bucket: \"positions\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"positions\" and r.device == \"${device}\" and (r._field == \"lat\" or r._field == \"lon\")) |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\") |> group() |> keep(columns: [\"_time\", \"lat\", \"lon\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "view": {
+          "id": "fit",
+          "zoom": 14
+        },
+        "controls": {
+          "showZoom": true
+        },
+        "basemap": {
+          "type": "default"
+        },
+        "layers": [
+          {
+            "type": "route",
+            "name": "Trace",
+            "config": {
+              "style": {
+                "size": {
+                  "fixed": 3
+                },
+                "color": {
+                  "fixed": "blue"
+                }
+              }
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            }
+          }
+        ]
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 9
+      },
+      "id": 12,
+      "datasource": {
+        "type": "influxdb",
+        "uid": "tracker-influx"
+      }
+    }
+  ]
+}

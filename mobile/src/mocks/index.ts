@@ -5,7 +5,6 @@
  * (docs/architecture.md). Quand l'app sera branchée sur le broker,
  * ces données seront remplacées par les messages reçus, sans toucher aux écrans.
  */
-import type { SessionSummary } from "@/types/history";
 import type {
   Alert,
   DeviceState,
@@ -20,7 +19,6 @@ import type {
 const now = Math.floor(Date.now() / 1000);
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
 
 // ---------------------------------------------------------------------------
 // Boîtier (T1, T2, T3, T5)
@@ -139,54 +137,3 @@ export const mockPositions: Position[] = [
   alt_m,
   acc_m: 8,
 }));
-
-// ---------------------------------------------------------------------------
-// Historique (résumés construits côté back-end — voir types/history.ts)
-// ---------------------------------------------------------------------------
-
-export const mockHistory: SessionSummary[] = [
-  {
-    session_id: "s-004",
-    activity: "run",
-    place: "Bois de Vincennes",
-    start_ts: now - 3 * DAY,
-    end_ts: now - 3 * DAY + 42 * MINUTE,
-    distance_km: 6.4,
-    avg_temp_c: 18,
-    max_level: "green",
-    end_reason: "user",
-  },
-  {
-    session_id: "s-003",
-    activity: "hike",
-    place: "Fontainebleau",
-    start_ts: now - 5 * DAY,
-    end_ts: now - 5 * DAY + 3 * HOUR + 5 * MINUTE,
-    distance_km: 12,
-    avg_temp_c: 14,
-    max_level: "red",
-    end_reason: "alert",
-  },
-  {
-    session_id: "s-002",
-    activity: "fishing",
-    place: "Bords de Marne",
-    start_ts: now - 7 * DAY,
-    end_ts: now - 7 * DAY + 3 * HOUR + 10 * MINUTE,
-    distance_km: 0.8,
-    avg_temp_c: 11,
-    max_level: "orange",
-    end_reason: "user",
-  },
-  {
-    session_id: "s-001",
-    activity: "run",
-    place: "Quais de Seine",
-    start_ts: now - 9 * DAY,
-    end_ts: now - 9 * DAY + 51 * MINUTE,
-    distance_km: 8.6,
-    avg_temp_c: 16,
-    max_level: "green",
-    end_reason: "user",
-  },
-];

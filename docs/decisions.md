@@ -259,11 +259,42 @@ Il est mis à jour à chaque décision importante.
 - **Vérifié sur la carte :** mesures réelles reçues (le capteur réagit quand on souffle dessus). Piège rencontré : sur ce module, les broches sont gravées `+  out  −` et les **couleurs des fils ne suivent pas l'usage** (le noir était le +). Un premier câblage inversé (+ sur D2, out sur 5V) a été détecté par un diagnostic (`firmware/uno-r4/hello_dht`, qui enregistre la réponse du capteur) ; le premier module ne répondait plus ensuite et a été remplacé.
 - **Limite :** le DHT11 est peu précis ; un BME280 (température, humidité **et pression**) permettrait une vraie détection d'orage. Seul `real_sensor.h` changerait.
 
+
+## D27 — Historique : InfluxDB + Grafana, alimentés par un abonné en lecture seule
+*Date : 26/11/2026*
+
+- **Choix :** **InfluxDB 2.7** (base de séries temporelles) et **Grafana**, comme dans le lab du cours « flux-data-influxdb », plutôt que TimescaleDB. Nos données sont presque toutes des mesures datées : InfluxDB est fait pour ça (durées de conservation, agrégations dans le temps), et on suit l'outillage vu en cours.
+- **Architecture :** `backend/history/historian.py` est un **abonné MQTT de plus**, qui recopie les messages dans InfluxDB. La base est **à côté** du flux en direct : si elle tombe, le boîtier et l'app continuent.
+- **Sécurité :** connexion au broker en **mTLS** avec une identité dédiée `historian` (certificat signé par la CA du lab, nom du broker vérifié) et une ACL **en lecture seule** sur `devices/#` (vérifié : ses publications sur `cmd` et `alert` sont refusées). Secrets dans `.env` non versionné ; InfluxDB et Grafana ouverts seulement sur le Mac (`127.0.0.1`).
+- **Données :** 7 measurements (`telemetry`, `status`, `led_state`, `alerts`, `sessions`, `commands`, `positions`). `share/…` n'est pas enregistré (vie privée des proches). Horodatages en **secondes** (`WritePrecision.S`). `session_id` en field, pas en tag (index).
+- **Conservation (RGPD) :** bucket `meteo` 30 jours ; bucket `positions` **7 jours**.
+- **Grafana :** tableau de bord « Tracker Météo » (http://localhost:3001) : dernières valeurs, boîtier en ligne, frise de la couleur des LEDs, courbes, tendance de pression avec les seuils d'orage, alertes, sorties, carte des traces GPS. Chaque requête vérifiée par l'API de Grafana.
+- **Reste à faire :** l'onglet Historique de l'app. L'app ne parlera **pas** directement à InfluxDB (le token serait extractible de l'app) : il faudra une petite API en lecture seule.
+
+## D28 — Onglet Historique : résumé calculé en fin de sortie, API HTTPS en lecture seule
+*Date : 26/11/2026*
+
+- **Résumé de sortie :** à la fin de chaque sortie, `historian.py` calcule son résumé (durée, distance, température moyenne, niveau le plus grave, fin normale ou sur alerte) et l'enregistre (`session_summaries`, 30 jours). Raison : les positions ne sont gardées que 7 jours ; calculée à la demande, la distance des sorties plus anciennes serait perdue. **On garde le chiffre, pas la trace.** `historian.py rebuild` recalcule tous les résumés (service arrêté pendant une fin de sortie, correction du calcul).
+- **API :** `backend/history/api.py`, `GET /v1/sessions?since=…`, en **lecture seule**. L'app ne parle pas à InfluxDB (le token serait extractible de l'app).
+- **Sécurité, sans nouveau compte :** HTTPS avec le certificat du broker (CA du lab, déjà approuvée sur le téléphone) ; authentification avec le **même compte** que le broker, vérifiée dans le fichier `passwd` haché de Mosquitto (PBKDF2-SHA512, comparaison en temps constant) ; autorisation avec les **mêmes droits** que `acl-app` (`mze` → `box-01` ; `proche` → aucun boîtier → 403) ; blocage après 5 mots de passe faux en 5 minutes (429) ; réponses `no-store`. Lieu affiché : l'heure de départ, jamais l'adresse.
+- **Vérifié** (copie de l'API avec des comptes temporaires) : bon compte → 200 et les 4 sorties réelles ; sans identifiants ou mauvais mot de passe → 401 ; compte sans boîtier → 403 ; paramètre invalide → 400 ; 5 échecs → 429 ; route inconnue → 404.
+- **Vérifié sur iPhone :** l'onglet Historique affiche les 4 sorties réelles du serveur, et elles restent après fermeture et réouverture de l'app.
+- **App :** l'écran fusionne les sorties du serveur et celles du téléphone (affichées tout de suite, et en repli si le serveur est injoignable, avec un message). Rechargement à l'affichage de l'onglet, après connexion, après chaque fin de sortie, et en tirant la liste. Les sorties d'exemple (`mockHistory`) sont supprimées.
+
+## D29 — Détail d'une sortie
+*Date : 26/11/2026*
+
+- **Écran :** en touchant une sortie de l'Historique (`app/sorties/[id].tsx`) : en-tête (activité, horaires, niveau le plus grave, fin sur alerte), distance et température moyenne, **trace GPS** sur la carte, **courbes** de température, d'humidité et de pression (avec minimum et maximum), **alertes** de la sortie.
+- **API :** `GET /v1/sessions/<id>`. Mesures moyennées côté serveur (au plus ~150 points par courbe). Trace GPS vide au-delà de 7 jours : l'app explique qu'elle a été **effacée pour protéger la vie privée**, et le résumé reste.
+- **Sécurité :** l'identifiant doit avoir la forme `s-<chiffres>` (pas d'injection possible dans la requête Flux) ; une sortie d'un **autre compte** donne la même réponse qu'une sortie inexistante (404) : on ne révèle pas son existence. Vérifié avec des comptes temporaires.
+- **Vérifié sur iPhone :** le détail s'ouvre en touchant une sortie (trace, courbes, alertes).
+- **Sortie tout juste terminée :** son résumé n'est peut-être pas encore calculé ; l'écran invite à réessayer quelques secondes plus tard.
+
 ---
 
 ## Questions ouvertes
 
-- **Rétention :** InfluxDB (avec Telegraf, peu de code) ou TimescaleDB (Postgres : sorties + mesures + traces dans une même base) ?
+- ~~**Rétention :** InfluxDB ou TimescaleDB ?~~ → InfluxDB (D27).
 - **Firmware :** Arduino (C++) ou MicroPython ?
 - **Simulation :** faux boîtier Node.js en place (D10) ; le firmware Wokwi reste à faire.
 - **Seuils vert / orange / rouge :** valeurs provisoires par activité dans `mobile/src/constants/activities.ts` ; sources à trouver pour les justifier.

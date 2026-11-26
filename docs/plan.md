@@ -22,25 +22,25 @@
 - [ ] Test du suivi : téléphone (sportif) + navigateur ou tablette sur le même Wi-Fi (proche), dont le SOS par appui long
 
 ### B. Historisation
-- [ ] Choix de la base (TimescaleDB ou InfluxDB)
-- [ ] Service qui écoute MQTT et enregistre mesures, sorties, positions, alertes
-- [ ] Onglet Historique alimenté par les vraies sorties
-- [ ] Durée de conservation des positions
+- [x] Choix de la base : InfluxDB + Grafana (D27)
+- [x] Service qui écoute MQTT et enregistre mesures, sorties, positions, alertes (`backend/history/historian.py`)
+- [x] Onglet Historique alimenté par les vraies sorties (API HTTPS en lecture seule, D28)
+- [x] Durée de conservation : 30 j (mesures), 7 j (positions)
 
 ### W. Firmware du vrai boîtier (Arduino UNO R4 WiFi, D20)
 - [x] Outils (`arduino-cli`, Rosetta 2) et premier programme : texte sur la matrice, port série
-- [ ] Capteur BME280 et LEDs (à obtenir) ; lecture des mesures
-- [ ] Wi-Fi (partage de connexion du téléphone), MQTT, Last Will, mesures
-- [ ] Seuils, commandes, LEDs ou icônes sur la matrice (même logique que le faux boîtier)
+- [x] Capteur DHT11 (température, humidité ; pression simulée) et LEDs (D26)
+- [x] Wi-Fi (partage de connexion du téléphone), MQTT, Last Will, mesures
+- [x] Seuils, commandes, LEDs et icônes sur la matrice
 - [ ] Terrain : reconnexion automatique, alimentation sur batterie
-- [ ] Démo : chute de pression → alerte orage → LEDs rouges
+- [x] Démo : chute de pression → alerte orage → LEDs orange puis rouges (D25)
 
 ### S. Sécurité (séance 7) et livrables
 - [x] Broker sécurisé du cours (mTLS, enrôlement par CSR, ACL) importé dans `backend/secure/`, adapté au contrat (préfixe `devices/`), vérifié en local (D22)
 - [x] Enrôlement et mTLS dans le firmware `tracker_box`, vérifiés sur la carte (D23)
 - [x] Accès WSS authentifié pour l'app mobile et les proches, ACL par rôle (D24)
 - [x] Test de l'app sur iPhone avec la CA du lab installée : connexion WSS avec le compte du sportif
-- [ ] Authentification, ACL (proches en lecture seule sur `share/`, pas d'abonnement générique), TLS
+- [x] Authentification, ACL par rôle, TLS / mTLS (D22 à D24)
 - [ ] `docs/securite.md` : risques, mesures en place, RGPD (position, consentement, conservation)
 - [ ] Sources pour les seuils de sécurité
 - [ ] Doc technique finale et préparation de la démo

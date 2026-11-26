@@ -1,0 +1,62 @@
+# Historique du Tracker Météo : InfluxDB (stockage) + Grafana (tableaux de bord).
+# Adapté du lab « flux-data-influxdb » du cours.
+#
+# Le broker MQTT n'est PAS ici : on réutilise le broker sécurisé (backend/secure).
+# Le service historian.py (lancé sur le Mac) lit le broker et écrit dans InfluxDB.
+#
+# Différences avec le lab :
+#   - les secrets viennent de .env (jamais versionné), pas du code ;
+#   - les ports ne sont ouverts QUE sur le Mac (127.0.0.1), pas sur le Wi-Fi ;
+#   - deux buckets aux durées différentes : mesures 30 j, positions GPS 7 j (RGPD) ;
+#   - Grafana sur 3001 (3000 est déjà utilisé sur ce Mac).
+#
+# Lancer : docker compose up -d     (depuis backend/history, avec un .env rempli)
+
+services:
+  influxdb:
+    image: influxdb:2.7
+    container_name: tracker-influxdb
+    ports:
+      - "127.0.0.1:8086:8086"
+    environment:
+      # Création automatique de l'organisation, du bucket principal et du compte admin
+      # au tout premier démarrage (volume vide).
+      - DOCKER_INFLUXDB_INIT_MODE=setup
+      - DOCKER_INFLUXDB_INIT_USERNAME=${INFLUX_ADMIN_USER}
+      - DOCKER_INFLUXDB_INIT_PASSWORD=${INFLUX_ADMIN_PASSWORD}
+      - DOCKER_INFLUXDB_INIT_ORG=${INFLUX_ORG}
+      - DOCKER_INFLUXDB_INIT_BUCKET=${INFLUX_BUCKET_MAIN}
+      - DOCKER_INFLUXDB_INIT_RETENTION=30d
+      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=${INFLUX_TOKEN}
+      # Lu par le script d'init pour créer le second bucket.
+      - INFLUX_BUCKET_POSITIONS=${INFLUX_BUCKET_POSITIONS}
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+      # Scripts exécutés une seule fois, juste après le premier « setup ».
+      - ./influxdb:/docker-entrypoint-initdb.d:ro
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.1.11
+    container_name: tracker-grafana
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      # Repris dans la source de données provisionnée (pas de token en clair dans un fichier versionné).
+      - INFLUX_ORG=${INFLUX_ORG}
+      - INFLUX_TOKEN=${INFLUX_TOKEN}
+      - INFLUX_BUCKET_MAIN=${INFLUX_BUCKET_MAIN}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - influxdb
+    restart: unless-stopped
+
+volumes:
+  influxdb-data:
+  grafana-data:

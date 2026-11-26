@@ -321,6 +321,12 @@ def render_acl(state: dict) -> str:
         "topic write devices/+/position",
         "topic readwrite share/#",
         "",
+        "# ── Historian : enregistrement de l'historique ────────────────────",
+        "# [Tracker Météo] backend/history/historian.py. LECTURE SEULE : il ne peut",
+        "# ni commander un boîtier ni publier une fausse alerte.",
+        "user historian",
+        "topic read devices/#",
+        "",
     ]
     for record in state["requests"].values():
         if record.get("status") != "approved":

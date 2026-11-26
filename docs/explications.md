@@ -19,6 +19,7 @@ la **sécurité** reprise du lab du cours (`lab-secured-v3`). Il est fait pour *
 7. [L'enrôlement par CSR (le cœur du lab du prof)](#7-lenrôlement-par-csr-le-cœur-du-lab-du-prof)
 8. [Les ACL : qui a le droit de faire quoi](#8-les-acl--qui-a-le-droit-de-faire-quoi)
 9. [L'accès des applications (WSS)](#9-laccès-des-applications-wss)
+   - [9 bis. L'historique : InfluxDB et Grafana](#9-bis-lhistorique--influxdb-et-grafana)
 10. [Ce qu'on a repris du prof, ce qu'on a adapté](#10-ce-quon-a-repris-du-prof-ce-quon-a-adapté)
 11. [Les pièges rencontrés](#11-les-pièges-rencontrés)
 12. [Limites assumées](#12-limites-assumées)
@@ -506,6 +507,78 @@ donc garder `ca.key` protégée et **retirer le profil** après le projet.
 
 ---
 
+## 9 bis. L'historique : InfluxDB et Grafana
+
+### Le principe : un abonné de plus
+
+```mermaid
+flowchart LR
+    B["Boîtier"] -- "mTLS" --> M["Broker sécurisé"]
+    M -- "WSS (direct)" --> A["App"]
+    M -- "mTLS, lecture seule" --> H["historian.py"]
+    H --> I[("InfluxDB<br/>meteo : 30 j<br/>positions : 7 j")]
+    I --> G["Grafana<br/>tableaux de bord"]
+```
+
+`historian.py` s'abonne aux topics des boîtiers, comme l'app, et **recopie** chaque message dans
+InfluxDB. La base est **à côté** du flux en direct, pas sur son chemin : si elle tombe, le boîtier et
+l'app continuent de fonctionner.
+
+### Le vocabulaire d'InfluxDB
+
+| Notion | Équivalent SQL | Exemple chez nous |
+|---|---|---|
+| **bucket** | base, avec une durée de conservation | `meteo` (30 j), `positions` (7 j) |
+| **measurement** | table | `telemetry`, `alerts`, `sessions` |
+| **tag** | colonne **indexée**, pour filtrer | `device=box-01`, `level=red` |
+| **field** | valeur mesurée | `temp_c=21.4`, `lat=48.85` |
+| **time** | horodatage, clé de chaque ligne | `ts` du message, en secondes |
+
+Règle : un **tag** doit avoir **peu de valeurs différentes**. Un identifiant de sortie, nouveau à chaque
+fois, est donc un **field** : en tag, il ferait grossir l'index sans fin.
+
+### La sécurité, appliquée au nouveau service
+
+- **Authentification :** identité dédiée `historian`, certificat signé par la CA du lab (mTLS), comme
+  un boîtier. Elle vérifie aussi le broker (CA **et** nom).
+- **Autorisation :** ACL `topic read devices/#` **seulement**. Il ne peut ni commander un boîtier ni
+  publier une alerte : vérifié, ses publications sont refusées.
+- **Secrets :** token InfluxDB et mots de passe dans `.env`, jamais versionné.
+- **Exposition :** InfluxDB et Grafana écoutent sur `127.0.0.1`, pas sur le Wi-Fi.
+- **Minimisation (RGPD) :** les positions GPS sont gardées **7 jours** ; les messages aux proches
+  (`share/…`) ne sont pas enregistrés du tout.
+
+### L'onglet Historique de l'app
+
+L'app ne lit **pas** InfluxDB directement : il faudrait mettre le token de la base dans l'app, et
+n'importe qui pourrait l'en extraire. Elle passe par une petite **API en lecture seule** (`api.py`) :
+
+```mermaid
+sequenceDiagram
+    participant A as App (onglet Historique)
+    participant P as api.py (HTTPS 8445)
+    participant I as InfluxDB
+    A->>P: GET /v1/sessions + compte mze (dans la connexion chiffrée)
+    Note over P: Mot de passe vérifié dans passwd (haché)<br/>Droits lus dans acl-app : mze → box-01
+    P->>I: résumés des sorties de box-01 (token gardé sur le serveur)
+    I-->>P: résumés
+    P-->>A: liste des sorties
+```
+
+Même compte, mêmes droits que le broker : il n'y a qu'**une** liste de comptes et **une** liste de
+droits à tenir à jour. En touchant une sortie, l'app demande son **détail** (`/v1/sessions/<id>`) :
+trace GPS, courbes, alertes. Une sortie d'un autre compte répond « introuvable », comme une sortie
+qui n'existe pas : l'API ne révèle même pas son existence. Les résumés sont calculés à la fin de chaque sortie et gardés 30 jours, alors
+que les positions disparaissent au bout de 7 jours : **on garde le chiffre, pas la trace**.
+
+### À savoir dire
+
+> « Le stockage est un abonné en lecture seule, à côté du direct. Il a sa propre identité et ne peut
+> rien publier. Les mesures sont gardées 30 jours, les positions 7 jours seulement, et ce qui concerne
+> les proches n'est pas enregistré. »
+
+---
+
 ## 10. Ce qu'on a repris du prof, ce qu'on a adapté
 
 Le lab vient du dépôt `noematic-eu/secured-mqtt-lab` (auteur : Baptiste Boussemart). Il est dans
@@ -589,6 +662,15 @@ L'adaptation à un vrai contrat applicatif (ACL étendue), la **clé conservée*
 **WSS par rôle** pour les apps, les tests de droits, et le passage du lab en réseau local (IP dans les
 certificats).
 
+**« Pourquoi InfluxDB et pas une base SQL classique ? »**
+Nos données sont des mesures datées, écrites toutes les 5 s. InfluxDB est fait pour ça : durée de
+conservation par bucket, agrégations dans le temps (moyenne sur 5 min, tendance de pression) en une
+ligne de requête.
+
+**« Si la base tombe, que se passe-t-il ? »**
+Rien pour l'utilisateur : la base est à côté du flux en direct. On perd seulement l'historique pendant
+la panne.
+
 ### Le pitch sécurité en 1 minute
 
 > « Chaque boîtier fabrique sa propre clé dans sa puce Wi-Fi et demande un certificat. Un humain
@@ -614,6 +696,10 @@ certificats).
 | **CSR** | Demande de certificat, signée avec la clé privée du demandeur |
 | **Empreinte** | SHA-256 de la clé publique : un résumé unique, facile à comparer |
 | **Élément sécurisé** | Zone qui garde une clé privée et signe sans la révéler (ici logiciel, dans l'ESP32-S3) |
+| **Bucket** | Base InfluxDB avec sa durée de conservation |
+| **InfluxDB** | Base de séries temporelles (mesures datées) |
+| **Grafana** | Outil de tableaux de bord qui interroge InfluxDB |
+| **Flux** | Langage de requête d'InfluxDB 2 |
 | **Last Will** | Message confié au broker à la connexion, publié par lui si le client disparaît |
 | **mTLS** | TLS où le client présente aussi un certificat |
 | **P-256** | Courbe elliptique utilisée pour la paire de clés du boîtier |
