@@ -11,3 +11,11 @@ topic write devices/+/alert
 topic write devices/+/session
 topic write devices/+/position
 topic readwrite share/#
+
+# ── Device : box-01
+user box-01
+topic write devices/box-01/telemetry
+topic write devices/box-01/status
+topic write devices/box-01/state
+topic read  devices/box-01/cmd
+topic read  devices/box-01/config/thresholds

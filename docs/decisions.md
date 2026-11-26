@@ -211,6 +211,20 @@ Il est mis à jour à chaque décision importante.
 - **Reste à faire :** enrôlement et mTLS dans le firmware `tracker_box` ; accès WSS authentifié pour l'app mobile et les proches (le broker sécurisé n'a qu'un port TCP avec certificat client, inutilisable depuis React Native).
 - **Origine du code :** lab du cours, auteur Baptiste Boussemart (« tous droits réservés ») ; adaptations marquées `[Tracker Météo]`. Versionnement dans le dépôt du projet à confirmer avec l'auteur.
 
+## D23 — Enrôlement et mTLS dans le firmware du boîtier
+*Date : 26/11/2026*
+
+- **Choix :** `tracker_box` s'enrôle comme le sketch R4 du lab (clé P-256 générée et gardée dans l'élément sécurisé du module ESP32-S3, CSR signé par lui, demande HTTPS avec la CA épinglée, approbation de l'empreinte), puis se connecte au broker en mTLS (`WiFiSSLClient` + `setEccSlot`). Le reste du firmware (contrat, logique, affichage) est inchangé ; la bibliothèque MQTT reste `ArduinoMqttClient`.
+- **Amélioration par rapport au lab : la clé est conservée** d'un démarrage à l'autre. Une coupure de courant n'oblige pas à refaire approuver le boîtier : il renvoie la même demande et le service lui rend son certificat. Vérifié : même empreinte après redémarrage. `FORCE_NEW_KEY` permet de repartir d'une nouvelle clé.
+- **Contrôles côté boîtier :** le nom approuvé et les topics annoncés doivent correspondre exactement à sa configuration, sinon il refuse le paquet ; un certificat expiré n'est pas présenté (message explicite) ; sans heure juste, aucune connexion TLS n'est tentée.
+- **Interrupteur `SECURE_MQTT`** : 1 (défaut) pour le broker sécurisé, 0 pour le broker de développement, tant que l'app n'a pas d'accès au broker sécurisé.
+- **Affichage :** cadenas sur la matrice pendant l'enrôlement ; empreinte réaffichée toutes les 30 s sur le moniteur série.
+- **Mémoire :** 41 % du programme, 57 % de la RAM (tampons des certificats et de la réponse HTTPS).
+- **Vérifié de bout en bout sur la carte**, via le partage de connexion de l'iPhone : génération de la clé dans l'élément sécurisé, clé conservée après redémarrage, demande HTTPS reçue par le service, approbation de l'empreinte sur la page admin, connexion mTLS (le broker identifie le boîtier par son certificat : `u'box-01'`), mesures toutes les 5 s, commande rouge appliquée dans la seconde (`source: remote`) puis expirée après 20 s.
+- **Piège rencontré :** la bibliothèque TLS de la puce Wi-Fi compare l'adresse du serveur comme un **nom**. Le certificat doit donc contenir l'IP du Mac en `IP:` **et** en `DNS:` ; sinon le boîtier refuse le serveur. Un diagnostic a été ajouté au firmware : il distingue « serveur injoignable » de « certificat refusé ».
+- **Autre piège :** le Mac s'était reconnecté tout seul au Wi-Fi de l'école ; il doit rester sur le même réseau que le boîtier (désactiver la connexion automatique pendant les tests).
+- **Limite :** le certificat dure 8 h par défaut (48 h au plus) ; une fois expiré, il faut révoquer puis réapprouver (le boîtier l'indique).
+
 ---
 
 ## Questions ouvertes

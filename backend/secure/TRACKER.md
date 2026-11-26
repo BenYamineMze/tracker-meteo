@@ -38,12 +38,17 @@ celle du Mac sur le réseau du boîtier (`ipconfig getifaddr en0`) :
 
 ```bash
 cd backend/secure/mosquitto/tls
-EXTRA_SAN="IP:172.20.10.2" ./gen-ca.sh && EXTRA_SAN="IP:172.20.10.2" ./gen-server.sh
-EXTRA_SAN="IP:172.20.10.2" ./gen-enroll.sh && ./gen-app.sh
+SAN="IP:172.20.10.2,DNS:172.20.10.2"
+./gen-ca.sh && EXTRA_SAN="$SAN" ./gen-server.sh && EXTRA_SAN="$SAN" ./gen-enroll.sh && ./gen-app.sh
 ```
 
-Si l'IP change ensuite : `FORCE=1 EXTRA_SAN="IP:<nouvelle IP>" ./gen-server.sh` et
-`FORCE=1 EXTRA_SAN="IP:<nouvelle IP>" ./gen-enroll.sh`, puis relancer `serve`.
+**L'adresse doit figurer deux fois** : en `IP:` (vérifiée par les ordinateurs et les téléphones) et en
+`DNS:` (la bibliothèque TLS de la puce Wi-Fi de la UNO R4 compare l'adresse comme un nom : sans
+l'entrée `DNS:`, le boîtier refuse le certificat — constaté en test).
+
+Si l'IP change ensuite : `FORCE=1 EXTRA_SAN="IP:<IP>,DNS:<IP>" ./gen-server.sh` et
+`FORCE=1 EXTRA_SAN="IP:<IP>,DNS:<IP>" ./gen-enroll.sh`, puis relancer `serve`. La CA ne change pas :
+le firmware n'a pas à être recompilé.
 
 Publier la CA pour les sketches, démarrer le broker, puis le service d'enrôlement :
 
@@ -75,6 +80,5 @@ Chaque script affiche une empreinte et attend l'accord (page admin ou `enroll.py
 
 ## Ce qui reste à faire
 
-- **Le firmware du boîtier** (`firmware/uno-r4/tracker_box`) : ajouter l'enrôlement et la connexion mTLS (le sketch du lab pour la UNO R4 est dans `firmware/uno-r4/lab_enroll_r4/` comme référence).
 - **L'app mobile** : ce broker n'a qu'un port TCP avec certificat client ; une app React Native ne peut pas l'utiliser. Il faudra un port WebSocket sécurisé (WSS) avec une authentification par mot de passe ou jeton et ses propres règles d'ACL.
 - Les avertissements de Mosquitto sur les droits du fichier `acl` (lisible par tous) : sans effet aujourd'hui, à corriger avant une version plus récente de Mosquitto.

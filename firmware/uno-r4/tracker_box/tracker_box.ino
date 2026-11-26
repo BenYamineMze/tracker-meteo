@@ -7,7 +7,11 @@
 //   - j'obéis aux commandes de l'app                              → T4 cmd
 //   - j'applique les seuils envoyés par l'app                     → T5 config/thresholds
 //
-// Avant de compiler : copier secrets.example.h en secrets.h et le remplir.
+// Sécurité (D22, SECURE_MQTT dans config.h) : avant de parler au broker, je
+// m'enrôle (enrollment.h), puis je me connecte en mTLS avec mon certificat.
+//
+// Avant de compiler : copier secrets.example.h en secrets.h et le remplir ;
+// en mode sécurisé, copier aussi backend/secure/wokwi/ca_pin.h dans ce dossier.
 // Moniteur série (115 200 bauds) : n / f / h / s changent la météo simulée.
 
 #include "ArduinoGraphics.h"     // à inclure AVANT Arduino_LED_Matrix
@@ -17,6 +21,9 @@
 #include <WiFiS3.h>
 
 #include "config.h"
+#if SECURE_MQTT
+#include "enrollment.h"
+#endif
 #include "matrix_icons.h"
 #include "safety.h"
 #include "secrets.h"
@@ -26,7 +33,13 @@
 // État du boîtier
 // ---------------------------------------------------------------------------
 
-WiFiClient network;            // la connexion TCP, passée par la puce Wi-Fi (ESP32-S3)
+// La connexion réseau, gérée par la puce Wi-Fi (ESP32-S3) :
+// chiffrée (TLS) en mode sécurisé, en clair sinon.
+#if SECURE_MQTT
+WiFiSSLClient network;
+#else
+WiFiClient network;
+#endif
 MqttClient mqtt(network);      // le client MQTT, qui parle à travers cette connexion
 ArduinoLEDMatrix matrix;
 SimWeather weather;
@@ -80,6 +93,10 @@ unsigned long unixNow() {
 void syncTime() {
   for (int attempt = 0; attempt < 5 && epochBase == 0; attempt++) {
     unsigned long t = WiFi.getTime();
+    if (attempt == 0) {
+      Serial.print("Heure brute recue : ");
+      Serial.println(t);
+    }
     if (t > 1600000000UL) {  // une date plausible (après 2020)
       epochBase = t;
       millisAtEpoch = millis();
@@ -274,8 +291,14 @@ void connectWifi() {
     Serial.println("! Wi-Fi injoignable (nom, mot de passe, ou reseau 5 GHz ?)");
     return;
   }
+  // L'adresse IP arrive parfois un peu après l'association (DHCP) : je l'attends.
+  unsigned long start = millis();
+  while (WiFi.localIP() == IPAddress(0, 0, 0, 0) && millis() - start < 8000) delay(100);
   Serial.print("Wi-Fi connecte, mon adresse IP : ");
   Serial.println(WiFi.localIP());
+  // La puce Wi-Fi a son propre firmware : WiFi.getTime() demande au moins la 0.5.0.
+  Serial.print("Firmware de la puce Wi-Fi : ");
+  Serial.println(WiFi.firmwareVersion());
   syncTime();
 }
 
@@ -291,10 +314,30 @@ void connectMqtt() {
   mqtt.print("{\"online\":false}");
   mqtt.endWill();
 
+#if SECURE_MQTT
+  // Un certificat expiré est refusé par le broker : inutile d'essayer.
+  if (enrollment::certificateExpired(unixNow())) {
+    Serial.println("! Certificat expire : sur le Mac, revoke puis RESET du boitier et nouvelle approbation");
+    lastAttemptAt = millis() + 55000;  // je ne réessaie qu'une fois par minute
+    return;
+  }
+  // mTLS : je vérifie le broker avec la CA reçue, et je lui présente mon
+  // certificat ; la clé privée correspondante reste dans l'élément sécurisé.
+  network.setCACert(enrollment::caPem);
+  network.setEccSlot(KEY_SLOT, enrollment::certDer, (int)enrollment::certDerLen);
+  const char* host = enrollment::mqttHost;
+  const int port = enrollment::mqttPort;
+#else
+  const char* host = BROKER_HOST;
+  const int port = BROKER_PORT;
+#endif
+
   Serial.print("Connexion au broker ");
-  Serial.print(BROKER_HOST);
-  Serial.println("...");
-  if (!mqtt.connect(BROKER_HOST, BROKER_PORT)) {
+  Serial.print(host);
+  Serial.print(":");
+  Serial.print(port);
+  Serial.println(SECURE_MQTT ? " (mTLS)..." : " (non securise)...");
+  if (!mqtt.connect(host, port)) {
     Serial.print("! Broker injoignable, code ");
     Serial.println(mqtt.connectError());
     return;
@@ -364,6 +407,12 @@ void setup() {
 
   mqtt.onMessage(onMqttMessage);
   showLevel(GREEN);
+
+#if SECURE_MQTT
+  // Ma clé et ma demande de certificat ne dépendent pas du réseau : je les
+  // prépare tout de suite, et j'affiche l'empreinte à faire approuver.
+  enrollment::advance();
+#endif
   Serial.println("Touches : n normal, f froid, h humide, s orage");
 }
 
@@ -378,8 +427,20 @@ void loop() {
     if (WiFi.status() != WL_CONNECTED) {
       lastAttemptAt = millis();
       connectWifi();
+    } else if (unixNow() == 0) {
+      // Sans heure juste, impossible de vérifier un certificat : je la redemande.
+      lastAttemptAt = millis();
+      syncTime();
+#if SECURE_MQTT
+    } else if (enrollment::step == enrollment::Step::REJECTED) {
+      // Enrôlement refusé : je continue mes mesures locales, sans réseau, jusqu'au RESET.
+#endif
     } else if (!mqtt.connected()) {
       lastAttemptAt = millis();
+#if SECURE_MQTT
+      // Pas encore de certificat : une étape d'enrôlement (demande, puis suivi).
+      if (!enrollment::advance()) return;
+#endif
       connectMqtt();
     }
   }
@@ -419,8 +480,15 @@ void loop() {
     lastDisplayAt = millis();
     if (!mqtt.connected()) {
       showOfflineIcon = !showOfflineIcon;
-      if (showOfflineIcon) matrix.renderBitmap(ICON_OFFLINE, 8, 12);
-      else updateState();
+      bool enrolling = false;
+#if SECURE_MQTT
+      // En attente d'approbation : un cadenas plutôt que « ... ».
+      enrolling = enrollment::step != enrollment::Step::APPROVED;
+#endif
+      // renderBitmap est une macro : un tableau par appel, pas d'opérateur « ? : ».
+      if (!showOfflineIcon) updateState();
+      else if (enrolling) matrix.renderBitmap(ICON_LOCK, 8, 12);
+      else matrix.renderBitmap(ICON_OFFLINE, 8, 12);
     }
   }
 

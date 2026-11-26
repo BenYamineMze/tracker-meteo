@@ -4,3 +4,5 @@ secrets.h
 build/
 # Sketch d'enrôlement du lab : identifiants Wi-Fi
 lab_enroll_r4/arduino_secrets.h
+# CA du lab épinglée : propre à chaque installation (enroll.py pin-ca), recopiée ici
+tracker_box/ca_pin.h

@@ -8,7 +8,26 @@
 #define DEVICE_ID "box-01"
 
 // Version du firmware, publiée dans le message `status`.
-#define FIRMWARE_VERSION "0.1.0-uno-r4"
+#define FIRMWARE_VERSION "0.2.0-uno-r4"
+
+// ---------------------------------------------------------------------------
+// Sécurité (décision D22)
+// ---------------------------------------------------------------------------
+
+// 1 : broker sécurisé du lab (enrôlement par CSR, puis MQTT en mTLS, port annoncé
+//     par le service, 8884). DEVICE_ID est alors le nom à faire approuver.
+// 0 : broker de développement, sans chiffrement ni authentification (port 1883).
+#ifndef SECURE_MQTT
+#define SECURE_MQTT 1
+#endif
+
+// Emplacement de ma clé privée dans l'élément sécurisé du module ESP32-S3.
+// Différent de celui du sketch du lab (200), pour ne pas écraser sa clé.
+const int KEY_SLOT = 210;
+
+// 1 : générer une NOUVELLE clé au démarrage (il faudra refaire approuver
+//     l'empreinte). 0 : garder la clé existante (cas normal).
+#define FORCE_NEW_KEY 0
 
 // Topics du contrat MQTT (docs/architecture.md).
 #define TOPIC_TELEMETRY  "devices/" DEVICE_ID "/telemetry"         // T1 : je publie mes mesures
