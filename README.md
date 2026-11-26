@@ -86,6 +86,7 @@ L'adresse utilisée et l'état de la connexion sont visibles dans l'onglet Régl
 
 ## Documentation
 
+- [**Explications : comprendre la chaîne et la sécurité**](docs/explications.md)
 - [Architecture et contrat MQTT](docs/architecture.md)
 - [Journal des décisions](docs/decisions.md)
 - [Plan de développement](docs/plan.md)
