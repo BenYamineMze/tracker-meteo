@@ -79,7 +79,8 @@ arduino-cli upload -p /dev/cu.usbmodemXXXX --fqbn arduino:renesas_uno:unor4wifi 
 | `tracker_box.ino` | Connexion Wi-Fi et MQTT, Last Will, réception des messages, boucle de mesure |
 | `config.h` | Identifiant, topics, rythmes, broches des LEDs |
 | `safety.h` | Calcul du niveau (même règle que l'app et le faux boîtier) et validation des messages |
-| `sim_weather.h` | Mesures simulées en attendant le BME280 (touches n / f / h / s dans le moniteur série) |
+| `real_sensor.h` | Capteur physique DHT11 sur D2 (température, humidité ; bibliothèque « DHT sensor library » d'Adafruit) |
+| `sim_weather.h` | Mesures simulées en attendant le BME280 et pression (le DHT11 ne la mesure pas) ; touches r réel, n / f / h simulé, s orage, c efface la commande de l'app |
 | `matrix_icons.h` | Icônes de la matrice : coche (vert), ! (orange), croix (rouge), « ... » (hors ligne) |
 | `secrets.example.h` | Modèle du fichier des secrets |
 | `enrollment.h` | Enrôlement sécurisé : clé dans l'élément sécurisé, CSR, échange HTTPS, réception du certificat |

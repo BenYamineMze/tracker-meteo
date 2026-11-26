@@ -239,6 +239,26 @@ Il est mis à jour à chaque décision importante.
 - **Vérifié sur iPhone** (Expo Go, partage de connexion) : CA du lab installée comme profil de confiance (téléchargée depuis Safari, empreinte contrôlée), compte saisi dans Réglages, connexion acceptée par le broker sous l'identité `mze`.
 - **Limites :** la CA du lab, installée sur un téléphone, pourrait signer un certificat pour n'importe quel site : la retirer après le projet (et protéger `ca.key`). Un proche peut s'abonner à `share/#` et donc voir tous les partages : l'ACL de Mosquitto ne sait pas limiter un compte aux codes qu'il connaît (il faudrait des droits par utilisateur, par exemple le plugin de sécurité dynamique). Les comptes sont créés à la main par l'administrateur. Dans un navigateur, le compte est gardé dans le stockage local, moins protégé.
 
+
+## D25 — Risque d'orage orange envoyé au boîtier, scénarios instantanés
+*Date : 26/11/2026*
+
+- **Constat (test sur le vrai boîtier) :** l'app affichait un risque d'orage **orange** (chute de pression entre 1 et 2 hPa/h), mais n'envoyait de commande au boîtier qu'au **rouge**. Le boîtier, qui ne calcule que sur la température et l'humidité, passait donc directement du vert au rouge : l'app et les LEDs n'affichaient pas la même chose.
+- **Choix :** l'app (`StormWatch`) envoie aussi une **commande orange** (15 min, renvoyée tant que la pression baisse) avec une notification discrète. **Pas d'alerte T6** ni d'écran plein écran pour l'orange : les proches ne sont pas prévenus et la position n'est pas partagée pour un simple avertissement. Le rouge ne change pas (alerte, commande 30 min, écran d'alerte, relais aux proches).
+- **Garde-fous :** l'app n'envoie pas d'orange tant qu'une commande rouge est active ; le boîtier **ignore** une commande moins grave qu'une commande encore active. Un orange ne peut donc jamais adoucir une alerte rouge.
+- **Démo :** dans le firmware, changer de scénario (`n`, `f`, `h`, `s`) est **instantané** (température et humidité sautent à leur cible, mesure publiée aussitôt) ; la touche `c` efface la commande reçue ; chaque ligne du moniteur série affiche la **couleur réelle** de la LED et sa cause (`local` ou `app`). L'orage reste progressif : l'app a besoin d'au moins 60 s de mesures pour calculer une tendance de pression.
+
+
+## D26 — Capteur physique DHT11, simulation gardée pour la démo
+*Date : 26/11/2026*
+
+- **Matériel disponible :** un module **DHT11** (température 0 à 50 °C ± 2 °C, humidité 20 à 90 % ± 5 %), branché sur la broche **D2**, en 5 V. Il **ne mesure pas la pression**, alors que c'est la chute de pression qui annonce l'orage.
+- **Choix :** mesures **hybrides**. En mode réel, la température et l'humidité viennent du DHT11 et la **pression reste simulée**. Le contrat MQTT ne change pas : l'app ne voit aucune différence.
+- **Démo :** on bascule à tout moment depuis le moniteur série : `r` capteur réel, `n` / `f` / `h` scénario entièrement simulé, `s` orage (en mode réel : vraie température et vraie humidité, pression qui chute). Chaque ligne indique la source (`DHT11`, `DHT11 + orage simule`, `simule : …`).
+- **Fiabilité :** une lecture ratée n'invente pas de valeur (je garde la dernière vraie mesure) ; après 3 échecs d'affilée (capteur débranché), le boîtier passe en simulation et le signale, pour que la démo continue.
+- **Vérifié sur la carte :** mesures réelles reçues (le capteur réagit quand on souffle dessus). Piège rencontré : sur ce module, les broches sont gravées `+  out  −` et les **couleurs des fils ne suivent pas l'usage** (le noir était le +). Un premier câblage inversé (+ sur D2, out sur 5V) a été détecté par un diagnostic (`firmware/uno-r4/hello_dht`, qui enregistre la réponse du capteur) ; le premier module ne répondait plus ensuite et a été remplacé.
+- **Limite :** le DHT11 est peu précis ; un BME280 (température, humidité **et pression**) permettrait une vraie détection d'orage. Seul `real_sensor.h` changerait.
+
 ---
 
 ## Questions ouvertes

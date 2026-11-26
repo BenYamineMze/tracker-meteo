@@ -26,6 +26,7 @@
 #endif
 #include "matrix_icons.h"
 #include "safety.h"
+#include "real_sensor.h"
 #include "secrets.h"
 #include "sim_weather.h"
 
@@ -43,6 +44,9 @@ WiFiClient network;
 MqttClient mqtt(network);      // le client MQTT, qui parle à travers cette connexion
 ArduinoLEDMatrix matrix;
 SimWeather weather;
+RealSensor sensor;
+// true : température et humidité viennent du DHT11 ; false : tout est simulé.
+bool useRealSensor = START_WITH_REAL_SENSOR;
 
 Measure lastMeasure = {17, 60, 1015};
 Thresholds thresholds = defaultThresholds();
@@ -159,6 +163,43 @@ void computeState(Level& level, bool& remote, String& reasons) {
   }
 }
 
+/**
+ * Une mesure. La simulation avance toujours (c'est elle qui fournit la pression,
+ * que le DHT11 ne mesure pas). En mode réel, je remplace la température et
+ * l'humidité par celles du capteur.
+ */
+Measure readMeasure() {
+  Measure m = weather.next();
+  if (!useRealSensor) return m;
+
+  float t, h;
+  if (sensor.read(t, h)) {
+    m.tempC = t;
+    m.humPct = h;
+    return m;
+  }
+
+  // Lecture ratée : je garde la dernière vraie valeur plutôt qu'une valeur simulée
+  // qui se ferait passer pour une mesure.
+  Serial.println("! DHT11 : lecture impossible (fils ? broche " + String(DHT_PIN) + " ?)");
+  m.tempC = lastMeasure.tempC;
+  m.humPct = lastMeasure.humPct;
+  if (sensor.consecutiveFailures() >= MAX_SENSOR_FAILURES) {
+    // Capteur absent ou débranché : je passe en simulation pour que la démo continue.
+    useRealSensor = false;
+    Serial.println("! DHT11 muet : je passe en mesures SIMULEES (touche r pour reessayer)");
+  }
+  return m;
+}
+
+/** D'où viennent les mesures affichées : capteur réel ou scénario simulé. */
+String sourceLabel() {
+  if (useRealSensor) {
+    return weather.getScenario() == STORM ? "DHT11 + orage simule" : "DHT11";
+  }
+  return String("simule : ") + scenarioName(weather.getScenario());
+}
+
 /** Allume la bonne LED externe et affiche l'icône du niveau sur la matrice. */
 void showLevel(Level level) {
   digitalWrite(PIN_LED_GREEN, level == GREEN ? HIGH : LOW);
@@ -242,6 +283,15 @@ void handleCommand(JsonDocument& doc) {
   }
   strncpy(seenIds[seenNext], id, sizeof(seenIds[0]) - 1);
   seenNext = (seenNext + 1) % 10;  // je ne garde que les 10 dernières (peu de mémoire)
+
+  // Une commande moins grave ne remplace pas une commande plus grave encore active :
+  // un « orange » arrivé après un « rouge » ne doit pas adoucir l'alerte en cours.
+  if (command.active && level < command.level) {
+    Serial.print("Commande ");
+    Serial.print(levelName(level));
+    Serial.println(" ignoree : une commande plus grave est encore active");
+    return;
+  }
 
   command.active = true;
   command.level = level;
@@ -398,6 +448,7 @@ void setup() {
   pinMode(PIN_LED_RED, OUTPUT);
   matrix.begin();
   randomSeed(analogRead(A0));  // broche en l'air : un peu de hasard pour la météo simulée
+  sensor.begin();
 
   // La puce Wi-Fi a son propre firmware : je préviens s'il est trop ancien.
   Serial.print("Firmware Wi-Fi : ");
@@ -413,7 +464,7 @@ void setup() {
   // prépare tout de suite, et j'affiche l'empreinte à faire approuver.
   enrollment::advance();
 #endif
-  Serial.println("Touches : n normal, f froid, h humide, s orage");
+  Serial.println("Touches : r capteur reel, n normal, f froid, h humide (simules), s orage, c efface la commande de l'app");
 }
 
 void loop() {
@@ -448,7 +499,7 @@ void loop() {
   // 3. Une mesure toutes les 5 s. Le calcul local tourne même sans réseau (D7).
   if (millis() - lastMeasureAt >= TELEMETRY_INTERVAL_MS) {
     lastMeasureAt = millis();
-    lastMeasure = weather.next();
+    lastMeasure = readMeasure();
 
     if (mqtt.connected() && unixNow() != 0) {
       // T1 : QoS 0, pas retained. Une mesure perdue est remplacée 5 s plus tard,
@@ -463,8 +514,17 @@ void loop() {
     updateState();
 
     Serial.print(String(lastMeasure.tempC, 1) + " C  " + String((int)round(lastMeasure.humPct)) + " %  " +
-                 String(lastMeasure.pressHpa, 1) + " hPa  [" + scenarioName(weather.getScenario()) +
+                 String(lastMeasure.pressHpa, 1) + " hPa  [" + sourceLabel() +
                  " / profil " + thresholds.activity + "]");
+    // La couleur RÉELLE de la LED, à chaque ligne : le scénario dit quelle météo je
+    // simule, pas quelle LED est allumée (une commande de l'app peut l'aggraver).
+    Level shown;
+    bool shownRemote;
+    String shownReasons;
+    computeState(shown, shownRemote, shownReasons);
+    Serial.print("  LED " + String(levelName(shown)) + (shownRemote ? " (app" : " (local"));
+    if (shownReasons.length() > 0) Serial.print(", " + shownReasons);
+    Serial.print(")");
     Serial.println(mqtt.connected() ? "" : "  (hors ligne)");
   }
 
@@ -496,13 +556,35 @@ void loop() {
   while (Serial.available()) {
     char key = Serial.read();
     Scenario next = weather.getScenario();
+    if (key == 'r') {
+      // Retour au capteur réel : température et humidité du DHT11, pression stable.
+      useRealSensor = true;
+      weather.setScenario(NORMAL);
+      Serial.println("Mesures reelles : DHT11 (pression simulee, stable)");
+      lastMeasureAt = millis() - TELEMETRY_INTERVAL_MS;
+      continue;
+    }
+    // n / f / h : scénario de démo, tout est simulé.
+    // s (orage) : seule la PRESSION chute ; en mode réel, je garde la vraie
+    // température et la vraie humidité (démo « vraie mesure + orage simulé »).
+    if (key == 'n' || key == 'f' || key == 'h') useRealSensor = false;
     if (key == 'n') next = NORMAL;
     else if (key == 'f') next = COLD;
     else if (key == 'h') next = HUMID;
     else if (key == 's') next = STORM;
-    else continue;
+    else if (key == 'c') {
+      // Démo : j'efface la commande reçue de l'app pour repartir de mon calcul local.
+      // Dans la vraie vie, la commande garde le rouge 30 min même si l'orage semble passé.
+      command.active = false;
+      Serial.println("Commande de l'app effacee : retour au calcul local");
+      updateState();
+      continue;
+    } else continue;
     weather.setScenario(next);
     Serial.print("Scenario meteo : ");
-    Serial.println(scenarioName(next));
+    Serial.println(sourceLabel());
+    // Je force une mesure au prochain tour de boucle : la nouvelle météo est publiée
+    // et la LED recalculée tout de suite, sans attendre les 5 s habituelles.
+    lastMeasureAt = millis() - TELEMETRY_INTERVAL_MS;
   }
 }

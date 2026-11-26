@@ -26,26 +26,45 @@ inline const char* scenarioName(Scenario s) {
 
 class SimWeather {
  public:
-  void setScenario(Scenario s) { scenario = s; }
+  /**
+   * Change de scénario INSTANTANÉMENT : la température et l'humidité sautent
+   * directement à leur valeur cible. Pour une démo, l'effet doit se voir tout de
+   * suite (sinon il faut attendre une minute que les valeurs « glissent »).
+   * La pression, elle, n'a pas de cible : c'est sa TENDANCE qui compte (une chute
+   * signale l'orage), elle continue donc d'évoluer mesure après mesure.
+   */
+  void setScenario(Scenario s) {
+    scenario = s;
+    Target t = targetFor(s);
+    current.tempC = t.temp;
+    current.humPct = t.hum;
+  }
   Scenario getScenario() const { return scenario; }
 
   Measure next() {
-    float targetTemp = 17, targetHum = 60, pressureTrend = 0;
-    switch (scenario) {
-      case COLD: targetTemp = 3; targetHum = 75; break;
-      case HUMID: targetTemp = 28; targetHum = 88; pressureTrend = -0.01; break;
-      // Orage ACCÉLÉRÉ pour la démo : -0,05 hPa toutes les 5 s (dans la réalité : 1 à 3 hPa par heure).
-      case STORM: targetTemp = 15; targetHum = 92; pressureTrend = -0.05; break;
-      default: break;
-    }
+    Target t = targetFor(scenario);
     const float pull = 0.1;  // 10 % de l'écart à la cible à chaque mesure
-    current.tempC = constrain(current.tempC + (targetTemp - current.tempC) * pull + noise(0.15), -30, 50);
-    current.humPct = constrain(current.humPct + (targetHum - current.humPct) * pull + noise(0.8), 0, 100);
-    current.pressHpa = constrain(current.pressHpa + pressureTrend + noise(0.01), 950, 1050);
+    current.tempC = constrain(current.tempC + (t.temp - current.tempC) * pull + noise(0.15), -30, 50);
+    current.humPct = constrain(current.humPct + (t.hum - current.humPct) * pull + noise(0.8), 0, 100);
+    current.pressHpa = constrain(current.pressHpa + t.pressureTrend + noise(0.01), 950, 1050);
     return current;
   }
 
  private:
+  /** Valeurs vers lesquelles chaque scénario attire les mesures. */
+  struct Target {
+    float temp, hum, pressureTrend;
+  };
+  static Target targetFor(Scenario s) {
+    switch (s) {
+      case COLD: return {3, 75, 0};
+      case HUMID: return {28, 88, -0.01};
+      // Orage ACCÉLÉRÉ pour la démo : -0,05 hPa toutes les 5 s (dans la réalité : 1 à 3 hPa par heure).
+      case STORM: return {15, 92, -0.05};
+      default: return {17, 60, 0};
+    }
+  }
+
   Scenario scenario = NORMAL;
   Measure current = {17, 60, 1015};
 

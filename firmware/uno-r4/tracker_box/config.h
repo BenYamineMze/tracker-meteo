@@ -52,6 +52,15 @@ const int PIN_LED_GREEN = 9;
 const int PIN_LED_ORANGE = 10;
 const int PIN_LED_RED = 11;
 
-// Tant que le capteur BME280 n'est pas branché, les mesures sont simulées
-// dans la carte (marche aléatoire, pilotable depuis le moniteur série).
-#define SENSOR_SIMULATED 1
+// Capteur physique DHT11 (température + humidité), broche de données.
+// Pas 0/1 (liaison série) ni 9/10/11 (LEDs).
+const int DHT_PIN = 2;
+
+// Au démarrage : 1 = mesures réelles du DHT11 (pression simulée, le DHT11 ne la
+// mesure pas), 0 = tout simulé. On bascule à tout moment depuis le moniteur série :
+// « r » = capteur réel, « n / f / h » = scénario simulé, « s » = orage.
+#define START_WITH_REAL_SENSOR 1
+
+// Après ce nombre d'échecs de lecture d'affilée (5 s chacun), je bascule en
+// simulation pour que la démo continue, et je le signale.
+const int MAX_SENSOR_FAILURES = 3;
