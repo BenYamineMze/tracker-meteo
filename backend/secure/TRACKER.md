@@ -78,7 +78,31 @@ M2DFS_MQTT_HOST=localhost ../.venv/bin/python acl_check.py box-test
 
 Chaque script affiche une empreinte et attend l'accord (page admin ou `enroll.py approve`).
 
-## Ce qui reste à faire
+## Accès des apps : port WSS 9443 (décision D24)
 
-- **L'app mobile** : ce broker n'a qu'un port TCP avec certificat client ; une app React Native ne peut pas l'utiliser. Il faudra un port WebSocket sécurisé (WSS) avec une authentification par mot de passe ou jeton et ses propres règles d'ACL.
+Les apps (téléphone, navigateur) passent par un second port du même broker : **MQTT sur WebSocket
+chiffré**, avec identifiant et mot de passe, et leurs propres droits dans `mosquitto/acl-app`
+(sportif : son boîtier et le partage ; proche : lecture seule du partage).
+
+Créer ou changer un compte (le mot de passe est demandé au clavier, stocké haché dans
+`mosquitto/passwd`, jamais versionné) :
+
+```bash
+cd backend/secure/mosquitto
+./add-app-user.sh mze
+./add-app-user.sh proche
+```
+
+Vérifier les droits de chaque rôle :
+
+```bash
+cd backend/secure/scripts
+../.venv/bin/python app_access_check.py <mot de passe de mze> <mot de passe de proche>
+```
+
+Le téléphone doit **faire confiance à la CA du lab** (`mosquitto/tls/certs/ca.crt`) : l'envoyer sur
+l'iPhone (AirDrop), installer le profil, puis l'activer dans Réglages > Général > Informations >
+Réglages des certificats. Le retirer après le projet.
+
+## Ce qui reste à faire
 - Les avertissements de Mosquitto sur les droits du fichier `acl` (lisible par tous) : sans effet aujourd'hui, à corriger avant une version plus récente de Mosquitto.

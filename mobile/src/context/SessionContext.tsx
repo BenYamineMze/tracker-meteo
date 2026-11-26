@@ -73,6 +73,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const sessionRef = useRef<ActiveSession | null>(null);
   const positionsRef = useRef<Position[]>([]);
   const stopRef = useRef<StopTracking | null>(null);
+  // Position de départ : sert de repli pour la fin de sortie si aucun point précis n'a été gardé.
+  const startFixRef = useRef<Fix | null>(null);
   // Statistiques de la sortie, pour le résumé de fin.
   const maxLevelRef = useRef<SafetyLevel>("green");
   const tempRef = useRef({ sum: 0, count: 0 });
@@ -124,6 +126,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     // Première position : si elle est refusée, l'erreur remonte à l'écran et rien ne démarre.
     const first = await getCurrentFix(locationMode, home ?? undefined);
+    startFixRef.current = first;
 
     const ts = nowTs();
     const newSession: ActiveSession = {
@@ -169,8 +172,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       event: "end",
       session_id: current.session_id,
       ts,
-      lat: last?.lat ?? 0,
-      lon: last?.lon ?? 0,
+      // Sans point précis (souvent à l'intérieur), on reprend la position de départ :
+      // publier 0,0 placerait la fin de sortie dans le golfe de Guinée.
+      lat: last?.lat ?? startFixRef.current?.lat ?? 0,
+      lon: last?.lon ?? startFixRef.current?.lon ?? 0,
       reason,
     };
     publish(topics.session, endEvent, { qos: 1, retain: false });

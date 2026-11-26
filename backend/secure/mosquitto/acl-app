@@ -1,0 +1,22 @@
+# [Tracker Météo] ACL du port des APPS (WSS 9443) — décision D24.
+# Tout est interdit par défaut : un compte n'a que les droits listés ici.
+# Les comptes et leurs mots de passe se créent avec ../add-app-user.sh (fichier passwd).
+# Après une modification : docker exec m2dfs-secured-v3 kill -HUP 1
+
+# ── Sportif : propriétaire du boîtier box-01 ─────────────────────────────────
+# Il ne voit et ne pilote QUE son boîtier (contrairement à l'identité « app » du
+# lab, qui voit tous les boîtiers).
+user mze
+topic read  devices/box-01/#
+topic write devices/box-01/cmd
+topic write devices/box-01/config/thresholds
+topic write devices/box-01/alert
+topic write devices/box-01/session
+topic write devices/box-01/position
+# Il publie son partage, et peut aussi suivre des proches (suivi mutuel, D13).
+topic readwrite share/#
+
+# ── Proche : lecture seule de l'espace de partage ─────────────────────────────
+# Il ne voit aucune donnée brute de boîtier et ne peut rien publier.
+user proche
+topic read share/#

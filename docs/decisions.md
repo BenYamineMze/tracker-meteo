@@ -225,6 +225,20 @@ Il est mis à jour à chaque décision importante.
 - **Autre piège :** le Mac s'était reconnecté tout seul au Wi-Fi de l'école ; il doit rester sur le même réseau que le boîtier (désactiver la connexion automatique pendant les tests).
 - **Limite :** le certificat dure 8 h par défaut (48 h au plus) ; une fois expiré, il faut révoquer puis réapprouver (le boîtier l'indique).
 
+## D24 — Accès des apps au broker sécurisé : WSS, mot de passe, ACL par rôle
+*Date : 26/11/2026*
+
+- **Problème :** le broker sécurisé n'acceptait que des boîtiers en mTLS sur une connexion TCP ; une app React Native ne sait ni ouvrir de TCP brut ni présenter un certificat client.
+- **Choix :** un **second port** sur le même broker (`per_listener_settings`) : **9443, MQTT sur WebSocket chiffré (WSS)**, avec **identifiant + mot de passe** (fichier `passwd` haché par `mosquitto_passwd`, jamais versionné) et une **ACL propre aux apps** (`backend/secure/mosquitto/acl-app`). Le port des boîtiers (8884, mTLS) est inchangé.
+- **Rôles (moindre privilège) :**
+  - **sportif** (`mze`) : lit et pilote **uniquement son boîtier** `box-01` (`cmd`, `config/thresholds`, `alert`, `session`, `position`), lit et écrit `share/#` (partage et suivi mutuel) ;
+  - **proche** (`proche`) : **lecture seule** de `share/#`, aucune donnée brute de boîtier, aucune publication.
+- **App :** connexion à `wss://<IP du Mac>:9443` ; le compte se saisit dans Réglages et est rangé dans le **stockage chiffré** du téléphone (`expo-secure-store` : trousseau iOS, Keystore Android), jamais dans le code ni dans une variable `EXPO_PUBLIC_*`. Erreurs lisibles : mot de passe refusé (l'app cesse alors de réessayer), broker injoignable ou certificat non reconnu.
+- **Confiance :** le certificat du broker est signé par la CA du lab ; le téléphone doit l'installer comme profil de confiance. Sans elle, la connexion est refusée (vérifié).
+- **Vérifié** (`scripts/app_access_check.py` et un test avec la bibliothèque `mqtt.js` de l'app) : mauvais mot de passe refusé ; le sportif reçoit les mesures de son vrai boîtier, le commande, publie son partage, mais ne commande pas un autre boîtier et ne peut pas publier à sa place ; le proche ne voit pas les données du boîtier et ne publie rien.
+- **Vérifié sur iPhone** (Expo Go, partage de connexion) : CA du lab installée comme profil de confiance (téléchargée depuis Safari, empreinte contrôlée), compte saisi dans Réglages, connexion acceptée par le broker sous l'identité `mze`.
+- **Limites :** la CA du lab, installée sur un téléphone, pourrait signer un certificat pour n'importe quel site : la retirer après le projet (et protéger `ca.key`). Un proche peut s'abonner à `share/#` et donc voir tous les partages : l'ACL de Mosquitto ne sait pas limiter un compte aux codes qu'il connaît (il faudrait des droits par utilisateur, par exemple le plugin de sécurité dynamique). Les comptes sont créés à la main par l'administrateur. Dans un navigateur, le compte est gardé dans le stockage local, moins protégé.
+
 ---
 
 ## Questions ouvertes

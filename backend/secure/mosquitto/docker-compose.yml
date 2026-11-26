@@ -15,10 +15,15 @@ services:
     command: []
     ports:
       - "8884:8883"
+      # [Tracker Météo] apps mobiles et web : WebSocket chiffré (WSS)
+      - "9443:9443"
     volumes:
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./acl:/mosquitto/config/acl:ro
       - ./tls/certs:/mosquitto/config/certs:ro
+      # [Tracker Météo] comptes des apps (mots de passe hachés) et leurs droits
+      - ./passwd:/mosquitto/config/passwd:ro
+      - ./acl-app:/mosquitto/config/acl-app:ro
     restart: unless-stopped
     # L'image Alpine n'a pas pgrep. L'entrypoint fait `exec` mosquitto,
     # donc le processus 1 est le broker. Ceci ne teste pas le handshake TLS.

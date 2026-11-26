@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { ActivitySelector } from "@/components/ActivitySelector";
 import { Screen } from "@/components/Screen";
@@ -20,7 +20,10 @@ import type { Activity } from "@/types/mqtt";
  */
 export default function ReglagesScreen() {
   const { activity, profiles, updateProfile, resetProfile } = useActivity();
-  const { brokerUrl, connection } = useMqtt();
+  const { brokerUrl, connection, username, setCredentials, connectionError } = useMqtt();
+  // Formulaire du compte : le mot de passe n'est jamais réaffiché une fois enregistré.
+  const [loginName, setLoginName] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
   const { home, setHome, setHomeHere, locationMode, setLocationMode, session } = useSession();
   // Activité dont on modifie les seuils (par défaut : l'activité choisie).
   const [editing, setEditing] = useState<Activity>(activity);
@@ -132,6 +135,65 @@ export default function ReglagesScreen() {
             {session !== null
               ? "Termine la sortie en cours pour changer de source."
               : "Le parcours de démo rejoue une boucle enregistrée : utile pour une présentation en salle."}
+          </Text>
+        </View>
+      </View>
+
+      {/* Compte : accès au broker sécurisé (WSS, identifiant + mot de passe, D24) */}
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>Compte</Text>
+        <View style={styles.card}>
+          {username !== null ? (
+            <>
+              <View style={styles.row}>
+                <Ionicons name="person-circle-outline" size={18} color={colors.textSecondary} />
+                <Text style={styles.rowLabel}>Connecté en tant que</Text>
+                <Text style={styles.rowValue}>{username}</Text>
+              </View>
+              <Pressable
+                style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
+                onPress={() => setCredentials(null)}
+              >
+                <Text style={styles.smallButtonText}>Se déconnecter</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <TextInput
+                value={loginName}
+                onChangeText={setLoginName}
+                placeholder="Identifiant"
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={styles.input}
+              />
+              <TextInput
+                value={loginPassword}
+                onChangeText={setLoginPassword}
+                placeholder="Mot de passe"
+                placeholderTextColor={colors.textMuted}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={styles.input}
+              />
+              <Pressable
+                style={({ pressed }) => [styles.smallButton, styles.smallButtonSelected, pressed && styles.pressed]}
+                onPress={() => {
+                  if (loginName.trim() === "" || loginPassword === "") return;
+                  setCredentials({ username: loginName.trim(), password: loginPassword });
+                  setLoginPassword("");
+                }}
+              >
+                <Text style={[styles.smallButtonText, styles.smallButtonTextSelected]}>Se connecter</Text>
+              </Pressable>
+            </>
+          )}
+          {connectionError !== null && <Text style={styles.error}>{connectionError}</Text>}
+          <Text style={styles.hint}>
+            Le mot de passe est rangé dans le stockage chiffré du téléphone et ne voyage que dans la
+            connexion chiffrée (WSS).
           </Text>
         </View>
       </View>
@@ -260,6 +322,22 @@ const styles = StyleSheet.create({
     ...typography.label,
     fontSize: 13,
     color: colors.textPrimary,
+  },
+  input: {
+    ...typography.body,
+    color: colors.textPrimary,
+    backgroundColor: colors.tile,
+    borderRadius: radius.tile,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  error: {
+    ...typography.label,
+    fontSize: 13,
+    color: colors.textPrimary,
+    backgroundColor: colors.accentBackground,
+    borderRadius: radius.tile,
+    padding: spacing.sm,
   },
   smallButtonTextSelected: {
     color: colors.onInverse,

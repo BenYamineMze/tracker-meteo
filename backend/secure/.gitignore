@@ -10,3 +10,6 @@ wokwi/ca_pin.h
 .venv/
 __pycache__/
 .DS_Store
+
+# [Tracker Météo] comptes des apps (mots de passe hachés)
+mosquitto/passwd

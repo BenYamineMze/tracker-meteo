@@ -4,8 +4,13 @@ import { Platform } from "react-native";
 /** Identifiant du boîtier appairé (plus tard : choisi dans les réglages). */
 export const DEVICE_ID = "box-01";
 
-/** Port WebSocket du broker (voir backend/config/mosquitto.conf). */
-const WS_PORT = 9001;
+/**
+ * Port du broker sécurisé réservé aux apps : MQTT sur WebSocket chiffré (WSS),
+ * avec identifiant et mot de passe (backend/secure/mosquitto/mosquitto.conf, D24).
+ * Le certificat du broker est signé par la CA du lab : le téléphone doit lui
+ * faire confiance (profil installé), sinon la connexion est refusée.
+ */
+const WSS_PORT = 9443;
 
 /** Topics du contrat MQTT (docs/architecture.md) pour un boîtier donné. */
 export function topicsFor(deviceId: string) {
@@ -29,11 +34,12 @@ export function topicsFor(deviceId: string) {
  *
  * Sur le téléphone, « localhost » désigne le téléphone lui-même, pas le Mac.
  * En développement, Expo connaît l'adresse du Mac (celle du serveur Metro,
- * ex. « 192.168.1.20:8081 ») : le broker tourne sur la même machine, donc
- * je réutilise cette adresse avec le port 9001.
+ * ex. « 172.20.10.2:8081 ») : le broker tourne sur la même machine, donc
+ * je réutilise cette adresse avec le port 9443, en WSS.
  *
  * On peut forcer une adresse avec la variable EXPO_PUBLIC_BROKER_URL
- * (par exemple dans un fichier mobile/.env.local).
+ * (par exemple dans un fichier mobile/.env.local) ; par exemple
+ * ws://<IP du Mac>:9001 pour revenir au broker de développement non sécurisé.
  */
 export function getBrokerUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_BROKER_URL;
@@ -41,12 +47,12 @@ export function getBrokerUrl(): string {
 
   // Version web : le navigateur tourne sur le Mac lui-même.
   if (Platform.OS === "web" && typeof window !== "undefined") {
-    return `ws://${window.location.hostname}:${WS_PORT}`;
+    return `wss://${window.location.hostname}:${WSS_PORT}`;
   }
 
   // « 192.168.1.20:8081 » → « 192.168.1.20 »
   const host = Constants.expoConfig?.hostUri?.split(":")[0];
-  if (host) return `ws://${host}:${WS_PORT}`;
+  if (host) return `wss://${host}:${WSS_PORT}`;
 
-  return `ws://localhost:${WS_PORT}`;
+  return `wss://localhost:${WSS_PORT}`;
 }

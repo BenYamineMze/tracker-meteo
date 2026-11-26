@@ -38,7 +38,8 @@
 ### S. Sécurité (séance 7) et livrables
 - [x] Broker sécurisé du cours (mTLS, enrôlement par CSR, ACL) importé dans `backend/secure/`, adapté au contrat (préfixe `devices/`), vérifié en local (D22)
 - [x] Enrôlement et mTLS dans le firmware `tracker_box`, vérifiés sur la carte (D23)
-- [ ] Accès WSS authentifié pour l'app mobile et les proches
+- [x] Accès WSS authentifié pour l'app mobile et les proches, ACL par rôle (D24)
+- [x] Test de l'app sur iPhone avec la CA du lab installée : connexion WSS avec le compte du sportif
 - [ ] Authentification, ACL (proches en lecture seule sur `share/`, pas d'abonnement générique), TLS
 - [ ] `docs/securite.md` : risques, mesures en place, RGPD (position, consentement, conservation)
 - [ ] Sources pour les seuils de sécurité

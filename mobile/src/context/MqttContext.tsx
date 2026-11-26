@@ -2,6 +2,7 @@ import mqtt, { type MqttClient } from "mqtt";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { DEVICE_ID, getBrokerUrl, topicsFor } from "@/constants/mqtt";
+import { loadCredentials, saveCredentials, type Credentials } from "@/lib/credentials";
 import {
   isAlert,
   isDeviceState,
@@ -22,6 +23,12 @@ type PublishOptions = { qos: 0 | 1; retain: boolean };
 type MqttContextValue = {
   brokerUrl: string;
   connection: Connection;
+  /** Identifiant du compte utilisé (null : aucun compte enregistré sur cet appareil). */
+  username: string | null;
+  /** Enregistre un compte (stockage chiffré) et se (re)connecte ; null = se déconnecter. */
+  setCredentials: (credentials: Credentials | null) => Promise<void>;
+  /** Dernière erreur de connexion lisible (mot de passe refusé, certificat non reconnu…). */
+  connectionError: string | null;
   /** Dernière mesure reçue (T1), ou null tant que rien n'est arrivé. */
   telemetry: Telemetry | null;
   /** Mesures de la dernière heure, pour la tendance de pression. */
@@ -59,7 +66,8 @@ const HISTORY_S = 60 * 60;
 /**
  * Connexion MQTT de l'app, partagée par tous les écrans.
  *
- * L'app se connecte au broker en WebSocket (port 9001), s'abonne à tous les
+ * L'app se connecte au broker sécurisé en WebSocket chiffré (WSS, port 9443),
+ * avec le compte enregistré sur l'appareil (D24), s'abonne à tous les
  * topics du boîtier et garde en mémoire le dernier message de chaque type.
  * Les écrans lisent ces valeurs avec `useMqtt()` et se redessinent à chaque
  * nouveau message.
@@ -75,6 +83,14 @@ export function MqttProvider({ children }: { children: ReactNode }) {
   const [followedCodes, setFollowedCodes] = useState<string[]>([]);
   const [shareStatuses, setShareStatuses] = useState<Record<string, ShareStatus>>({});
   const [shareAlerts, setShareAlerts] = useState<Record<string, ShareAlert>>({});
+  // undefined : pas encore lus ; null : aucun compte enregistré sur cet appareil.
+  const [credentials, setCredentialsState] = useState<Credentials | null | undefined>(undefined);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+
+  // Identifiants rangés dans le stockage chiffré du téléphone : lus au démarrage.
+  useEffect(() => {
+    loadCredentials().then(setCredentialsState);
+  }, []);
 
   // Le client n'est pas un état affiché : un ref le garde entre deux rendus sans en provoquer.
   const clientRef = useRef<MqttClient | null>(null);
@@ -82,11 +98,16 @@ export function MqttProvider({ children }: { children: ReactNode }) {
   const subscribedCodesRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    // Sans compte, pas de connexion : le broker sécurisé refuse les anonymes (D24).
+    if (!credentials) return;
     const topics = topicsFor(DEVICE_ID);
 
     const client = mqtt.connect(brokerUrl, {
       // Identifiant unique : deux téléphones ne doivent pas se « voler » la connexion.
       clientId: `app-${Math.random().toString(16).slice(2, 10)}`,
+      // Le mot de passe voyage dans la connexion WSS, donc chiffré (TLS).
+      username: credentials.username,
+      password: credentials.password,
       reconnectPeriod: 3000,
       connectTimeout: 5000,
       keepalive: 30,
@@ -106,7 +127,19 @@ export function MqttProvider({ children }: { children: ReactNode }) {
     });
     client.on("reconnect", () => setConnection("connecting"));
     client.on("offline", () => setConnection("offline"));
-    client.on("error", () => setConnection("offline"));
+    client.on("error", (error: Error & { code?: number }) => {
+      setConnection("offline");
+      // Codes de refus du broker (CONNACK) : 4 = identifiant ou mot de passe incorrect,
+      // 5 = non autorisé. Inutile d'insister : on arrête de réessayer.
+      if (error.code === 4 || error.code === 5 || error.code === 134 || error.code === 135) {
+        setConnectionError("Identifiant ou mot de passe refusé par le broker.");
+        client.end(true);
+      } else {
+        setConnectionError(
+          "Broker injoignable, ou certificat non reconnu (la CA du lab est-elle installée sur ce téléphone ?).",
+        );
+      }
+    });
 
     client.on("message", (topic, payload) => {
       // Statut partagé effacé (le sportif a changé de code) : on l'oublie aussi.
@@ -150,7 +183,7 @@ export function MqttProvider({ children }: { children: ReactNode }) {
       client.end(true);
       clientRef.current = null;
     };
-  }, [brokerUrl]);
+  }, [brokerUrl, credentials]);
 
   // Abonnements aux personnes suivies : on s'abonne aux nouveaux codes et on se
   // désabonne de ceux qui ont été retirés. Refait à chaque (re)connexion.
@@ -187,6 +220,13 @@ export function MqttProvider({ children }: { children: ReactNode }) {
     client.publish(topic, "", { qos: 1, retain: true });
   };
 
+  const setCredentials = async (value: Credentials | null) => {
+    await saveCredentials(value);
+    setConnection(value ? "connecting" : "offline");
+    setConnectionError(null);
+    setCredentialsState(value); // relance la connexion avec le nouveau compte
+  };
+
   const raiseAlert = (alert: Alert) => {
     setLastAlert(alert);
     // QoS 1 : une alerte ne doit pas se perdre. Pas retained : rejouer une
@@ -198,7 +238,11 @@ export function MqttProvider({ children }: { children: ReactNode }) {
     <MqttContext.Provider
       value={{
         brokerUrl,
-        connection,
+        // Sans compte enregistré, l'app n'est pas connectée, quoi qu'il arrive.
+        connection: credentials ? connection : "offline",
+        username: credentials?.username ?? null,
+        setCredentials,
+        connectionError,
         telemetry,
         history,
         status,
