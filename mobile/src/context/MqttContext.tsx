@@ -141,7 +141,7 @@ export function MqttProvider({ children }: { children: ReactNode }) {
           setShareAlerts((previous) => ({ ...previous, [code]: message }));
         }
       }
-      // Les autres topics (cmd/led, config/thresholds, session, position) sont
+      // Les autres topics (cmd, config/thresholds, session, position) sont
       // publiés PAR l'app : elle les reçoit aussi mais n'a rien à en faire.
     });
 

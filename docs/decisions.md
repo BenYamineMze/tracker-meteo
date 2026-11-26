@@ -166,6 +166,51 @@ Il est mis à jour à chaque décision importante.
 - **Vérifié** dans le navigateur avec deux onglets (sportif + écran à la maison) : prénom et sortie affichés, « Tout va bien » et SOS reçus en quelques secondes avec lien vers la carte, retard et absence de nouvelles détectés chez le proche, aucun écrasement du statut par le second onglet.
 - **Limites :** le lien de suivi ne fonctionne que sur le même Wi-Fi que le Mac (développement) ; pour un proche à l'extérieur, il faudrait héberger l'app web et un broker sécurisé (TLS, authentification). Les notifications du proche ne s'affichent qu'app ouverte (pas de push). Tant que le broker est ouvert, un abonnement à `share/#` verrait tous les partages : à fermer par les ACL en séance 7.
 
+## D19 — Vraie carte sur téléphone, dessin dans le navigateur
+*Date : 24/11/2026*
+
+- **Constat :** sur téléphone, la trace s'affichait comme un dessin sur fond blanc, sans rues ni chemins ; immobile ou à l'intérieur, on ne voyait qu'un point noir, sans explication.
+- **Choix :**
+  - sur téléphone, une vraie carte avec `react-native-maps` (Plans sur iPhone, Google Maps sur Android), qui fonctionne dans Expo Go sans clé : `mobile/src/components/TrackMap.tsx` ;
+  - dans le navigateur (cette bibliothèque n'y fonctionne pas), le dessin SVG est conservé : `TrackMap.web.tsx`. L'outil de compilation choisit le bon fichier selon la plateforme ;
+  - sous la trace, un message sur l'état du GPS : recherche du signal, précision insuffisante (points écartés, fréquent à l'intérieur), position trouvée mais pas encore de déplacement, ou précision et nombre de points.
+- **Conséquence :** pour une publication sur les stores, Android demandera une clé Google Maps (à configurer dans `app.json`) ; ce n'est pas nécessaire pour Expo Go.
+
+## D20 — Vrai boîtier : Arduino UNO R4 WiFi à la place de Wokwi
+*Date : 26/11/2026*
+
+- **Contexte :** un boîtier physique a été fourni ; la simulation Wokwi n'est plus nécessaire (D1 est remplacée pour la partie « objet » ; le faux boîtier Node.js reste l'outil de test sans matériel).
+- **Matériel :** Arduino **UNO R4 WiFi**. Le firmware tourne sur le Renesas RA4M1 ; le module ESP32-S3 n'est que la puce Wi-Fi / Bluetooth. Matrice de 12 × 8 LEDs intégrée, connecteur Qwiic (I2C).
+- **Langage :** Arduino (C++), imposé de fait par la carte (question « Firmware » tranchée).
+- **Outils :** `arduino-cli` (outil officiel, support de la carte maintenu par Arduino), plutôt que PlatformIO. Sur Mac Apple Silicon, Rosetta 2 est nécessaire pour le compilateur et l'outil de téléversement.
+- **Réseau :** Wi-Fi 2,4 GHz uniquement ; le boîtier et le Mac se connectent au partage de connexion du téléphone, ce qui correspond au scénario de D2.
+- **Premier test validé :** texte défilant sur la matrice, compteur reçu sur le port série.
+- **À obtenir :** un capteur BME280 (pression, température, humidité), idéalement au format Qwiic / STEMMA QT, et trois LEDs (vert, orange, rouge) avec résistances de 220 Ω. Sans LEDs de couleur, la matrice affichera une icône par niveau.
+
+## D21 — Firmware `tracker_box` : même contrat, mesures simulées en attendant le capteur
+*Date : 26/11/2026*
+
+- **Choix :** le firmware (`firmware/uno-r4/tracker_box/`) reprend exactement le contrat et la logique du faux boîtier : mesures (T1), état en ligne avec Last Will (T2), couleur publiée seulement quand elle change (T3), commandes avec expiration et anti-doublon (T4), seuils validés (T5), règle du niveau le plus grave.
+- **Bibliothèques :** `WiFiS3` (fournie avec la carte), `ArduinoMqttClient` (officielle Arduino), `ArduinoJson`.
+- **Heure :** les messages doivent porter l'heure Unix ; la carte n'a pas d'horloge réglée, elle demande l'heure au réseau à la connexion (`WiFi.getTime()`) puis l'entretient. Sans heure, les mesures ne sont pas publiées (elles seraient datées de 1970).
+- **Secrets :** nom et mot de passe Wi-Fi, adresse du broker dans `secrets.h`, exclu de Git ; seul le modèle `secrets.example.h` est versionné.
+- **Affichage :** icône du niveau sur la matrice (coche, !, croix), alternant avec « ... » sans réseau ; LEDs externes sur les broches 9, 10 et 11 dès qu'elles seront branchées.
+- **Mesures simulées dans la carte** tant que le BME280 n'est pas branché, pilotables depuis le moniteur série (n, f, h, s) ; seule la fonction de lecture changera.
+- **Même identifiant de client MQTT** pour le vrai et le faux boîtier (`box-01`) : s'ils tournent en même temps, le conflit est visible (le faux boîtier s'arrête, le vrai patiente 30 s) au lieu de mélanger silencieusement leurs mesures.
+- **Vérifié :** compilation (34 % de la mémoire programme, 27 % de la RAM), téléversement, mesures et calcul local sans réseau, tentatives de reconnexion.
+
+## D22 — Sécurité du flux MQTT : enrôlement par CSR et mTLS (lab du cours)
+*Date : 26/11/2026*
+
+- **Choix :** reprendre le lab **lab-secured-v3** du cours (`backend/secure/`) : chaque boîtier génère sa clé P-256, envoie un CSR en HTTPS, un administrateur approuve l'**empreinte** lue sur le boîtier, le service signe un **certificat court** (8 h par défaut), puis le boîtier se connecte au broker en **mTLS** (port 8884). Le broker refuse tout accès anonyme et applique une **ACL par identité** (tout est interdit par défaut). La révocation retire l'ACL.
+- **Contrat MQTT aligné sur le lab :** préfixe `devices/{id}/…` au lieu de `tracker/{id}/…`, et commande de LED sur `devices/{id}/cmd` au lieu de `cmd/led`. Modifié dans l'app, le faux boîtier, le firmware et `architecture.md`. L'espace `share/…` est inchangé.
+- **ACL étendue au projet :** le boîtier publie `telemetry`, `status`, `state` et lit `cmd`, `config/thresholds` ; l'app lit `devices/#`, publie `cmd`, `config/thresholds`, `alert`, `session`, `position` et lit/écrit `share/#`.
+- **Réseau local :** les certificats peuvent inclure l'IP du Mac (`EXTRA_SAN`), puisque le boîtier se connecte par cette IP.
+- **Vérifié en local** (Docker + Python sur le Mac) : parcours complet du lab (`flux.py` : demande, approbation, mTLS, mesure montante, commande descendante) ; droits d'un boîtier (`acl_check.py` : `telemetry` et `state` autorisés ; `config/thresholds`, un autre boîtier et `share/` refusés ; seuils reçus depuis l'app) ; révocation.
+- **Limites assumées** (pour le dossier sécu) : sur la UNO R4 WiFi, l'élément sécurisé est logiciel (clé en clair dans la flash du module ESP32-S3) ; la page admin est en HTTP (jeton en clair sur le réseau) ; la CA du lab n'est pas reconnue par les téléphones.
+- **Reste à faire :** enrôlement et mTLS dans le firmware `tracker_box` ; accès WSS authentifié pour l'app mobile et les proches (le broker sécurisé n'a qu'un port TCP avec certificat client, inutilisable depuis React Native).
+- **Origine du code :** lab du cours, auteur Baptiste Boussemart (« tous droits réservés ») ; adaptations marquées `[Tracker Météo]`. Versionnement dans le dépôt du projet à confirmer avec l'auteur.
+
 ---
 
 ## Questions ouvertes

@@ -98,7 +98,7 @@ export function isValidThresholds(message) {
   );
 }
 
-/** Vérifie un message T4 `cmd/led`. */
+/** Vérifie un message T4 `cmd`. */
 export function isValidCommand(message) {
   return (
     typeof message === "object" &&

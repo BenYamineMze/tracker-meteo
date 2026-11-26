@@ -1,0 +1,12 @@
+# Matériel cryptographique et état : générés en local, JAMAIS versionnés.
+mosquitto/tls/private/
+mosquitto/tls/certs/
+enrollment_service/state_store.json
+enrollment_service/state_store.lock
+enrollment_service/admin.token
+wokwi/ca_pin.h
+
+# Environnement Python local
+.venv/
+__pycache__/
+.DS_Store

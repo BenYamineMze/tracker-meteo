@@ -14,7 +14,7 @@
                     telemetry / status / state
  Boîtier ESP32  ───────────────────────────────▶            ───▶  App mobile
                 ◀───────────────────────────────  Mosquitto ◀───  (position, session,
-                    cmd/led / config/thresholds                    cmd, config, alert)
+                    cmd / config/thresholds                    cmd, config, alert)
                                                       │
                                                       ▼
                                               Bridge → base
@@ -23,11 +23,11 @@
 ## 2. Convention de nommage
 
 ```
-tracker/{deviceId}/{flux}
+devices/{deviceId}/{flux}
 ```
 
-- `tracker` : préfixe propre au projet. Isole nos messages si le broker est partagé (salle de cours) et facilitera les ACL (« ce client n'a accès qu'à `tracker/box-01/#` »).
-- `{deviceId}` : identifiant du boîtier (ex. `box-01`). Plusieurs boîtiers peuvent coexister ; un abonné peut tous les écouter avec le joker `tracker/+/telemetry`.
+- `tracker` : préfixe propre au projet. Isole nos messages si le broker est partagé (salle de cours) et facilitera les ACL (« ce client n'a accès qu'à `devices/box-01/#` »).
+- `{deviceId}` : identifiant du boîtier (ex. `box-01`). Plusieurs boîtiers peuvent coexister ; un abonné peut tous les écouter avec le joker `devices/+/telemetry`.
 - `{flux}` : nature du message. Les flux **descendants** (vers le boîtier) sont regroupés sous `cmd/` et `config/`, ce qui permettra d'autoriser en écriture uniquement ces sous-topics pour l'app.
 
 Le téléphone est appairé à un boîtier : les flux publiés par l'app (position, sortie) utilisent le `deviceId` de ce boîtier.
@@ -46,14 +46,14 @@ share/{shareCode}/{flux}
 
 | # | Topic | Publié par | Abonnés | QoS | Retained | Rôle |
 |---|---|---|---|---|---|---|
-| T1 | `tracker/{id}/telemetry` | Boîtier | App, bridge | 0 | Non | Mesures toutes les 5 s |
-| T2 | `tracker/{id}/status` | Boîtier (+ Last Will) | App, bridge | 1 | **Oui** | Boîtier en ligne / hors ligne |
-| T3 | `tracker/{id}/state` | Boîtier | App, bridge | 1 | **Oui** | Couleur actuelle des LEDs et sa cause |
-| T4 | `tracker/{id}/cmd/led` | App | Boîtier | 1 | Non | Forcer une couleur (ex. rouge sur alerte orage) |
-| T5 | `tracker/{id}/config/thresholds` | App | Boîtier | 1 | **Oui** | Seuils vert / orange / rouge |
-| T6 | `tracker/{id}/alert` | App (détection orage) | App, bridge | 1 | Non | Événement d'alerte de sécurité |
-| T7 | `tracker/{id}/session` | App | Bridge | 1 | Non | Début / fin d'une sortie |
-| T8 | `tracker/{id}/position` | App | Bridge | 0 | Non | Point GPS pendant une sortie (toutes les 10 s) |
+| T1 | `devices/{id}/telemetry` | Boîtier | App, bridge | 0 | Non | Mesures toutes les 5 s |
+| T2 | `devices/{id}/status` | Boîtier (+ Last Will) | App, bridge | 1 | **Oui** | Boîtier en ligne / hors ligne |
+| T3 | `devices/{id}/state` | Boîtier | App, bridge | 1 | **Oui** | Couleur actuelle des LEDs et sa cause |
+| T4 | `devices/{id}/cmd` | App | Boîtier | 1 | Non | Forcer une couleur (ex. rouge sur alerte orage) |
+| T5 | `devices/{id}/config/thresholds` | App | Boîtier | 1 | **Oui** | Seuils vert / orange / rouge |
+| T6 | `devices/{id}/alert` | App (détection orage) | App, bridge | 1 | Non | Événement d'alerte de sécurité |
+| T7 | `devices/{id}/session` | App | Bridge | 1 | Non | Début / fin d'une sortie |
+| T8 | `devices/{id}/position` | App | Bridge | 0 | Non | Point GPS pendant une sortie (toutes les 10 s) |
 | T9 | `share/{code}/status` | App du sportif | Apps des proches | 1 | **Oui** | Résumé de la situation pour les proches |
 | T10 | `share/{code}/alert` | App du sportif | Apps des proches | 1 | Non | Alerte, SOS ou « tout va bien » relayé aux proches |
 
@@ -110,7 +110,7 @@ Le Last Will est enregistré à l'avance par le broker : il ne peut pas contenir
 
 Publié à chaque **changement** de niveau, pas en continu.
 
-### T4 — `cmd/led`
+### T4 — `cmd`
 
 ```json
 { "id": "c-0042", "level": "red", "reason": "storm", "duration_s": 1800 }
@@ -224,7 +224,7 @@ Hors sortie :
 
 ### L'app s'ouvre
 
-1. L'app se connecte au broker (WebSocket, port 9001) et s'abonne à `tracker/box-01/#`.
+1. L'app se connecte au broker (WebSocket, port 9001) et s'abonne à `devices/box-01/#`.
 2. Le broker lui envoie aussitôt les messages retained : `status` (en ligne ?), `state` (couleur actuelle), `config/thresholds`.
 3. L'écran d'accueil est rempli immédiatement ; les mesures arrivent ensuite toutes les 5 s via `telemetry`.
 
@@ -232,7 +232,7 @@ Hors sortie :
 
 1. L'app reçoit `telemetry` et connaît l'altitude via le GPS ; elle ramène la pression au niveau de la mer.
 2. Sur une fenêtre glissante d'une heure, la baisse dépasse le seuil.
-3. L'app publie `alert` (historisé par le bridge) et `cmd/led` niveau rouge pour 30 min.
+3. L'app publie `alert` (historisé par le bridge) et `cmd` niveau rouge pour 30 min.
 4. Le boîtier passe au rouge et publie `state` avec `source: "remote"`.
 5. L'app affiche l'écran d'alerte plein écran et déclenche une notification locale.
 

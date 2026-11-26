@@ -77,7 +77,7 @@ export function StormWatch() {
       duration_s: RED_COMMAND_DURATION_S,
     };
     // QoS 1, pas retained : une commande rejouée plus tard serait dangereuse.
-    publish(topicsFor(DEVICE_ID).cmdLed, command, { qos: 1, retain: false });
+    publish(topicsFor(DEVICE_ID).cmd, command, { qos: 1, retain: false });
 
     notify("Orage probable", `${alert.message}. Mets-toi à l'abri.`);
     router.push("/alerte");

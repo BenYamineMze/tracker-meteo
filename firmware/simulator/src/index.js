@@ -5,7 +5,7 @@
 //   - je publie mes mesures toutes les 5 s                → T1 telemetry
 //   - je dis si je suis en ligne (et le broker dit si je disparais) → T2 status
 //   - je calcule la couleur de mes LEDs et je la publie   → T3 state
-//   - j'obéis aux commandes de l'app                      → T4 cmd/led
+//   - j'obéis aux commandes de l'app                      → T4 cmd
 //   - j'applique les seuils envoyés par l'app             → T5 config/thresholds
 //
 // Lancement :  npm start      (le broker doit tourner : cd backend && docker compose up -d)
@@ -66,7 +66,12 @@ let publishedState = null;
 // ---------------------------------------------------------------------------
 
 const client = mqtt.connect(BROKER_URL, {
-  clientId: `${DEVICE_ID}-sim`,
+  // Même identifiant de client que le vrai boîtier (firmware/uno-r4) : si les
+  // deux tournent en même temps avec le même DEVICE_ID, le broker les fait se
+  // déconnecter mutuellement, et la détection plus bas arrête le faux boîtier.
+  // Avec des identifiants différents, aucun conflit ne serait visible et l'app
+  // recevrait les mesures des deux boîtiers mélangées.
+  clientId: DEVICE_ID,
   keepalive: KEEPALIVE_S,
   clean: true,
   reconnectPeriod: 2000, // si je perds le broker, je retente toutes les 2 s
@@ -96,7 +101,7 @@ client.on("connect", () => {
 
   // Je m'abonne à ce que l'app peut m'envoyer. QoS 1 : je ne veux rater ni une commande ni des seuils.
   // Les seuils sont retained : le broker m'envoie aussitôt le dernier profil connu.
-  client.subscribe([TOPICS.cmdLed, TOPICS.thresholds], { qos: 1 }, (error) => {
+  client.subscribe([TOPICS.cmd, TOPICS.thresholds], { qos: 1 }, (error) => {
     if (error) warn(`Abonnement impossible : ${error.message}`);
   });
 
@@ -131,7 +136,7 @@ client.on("close", () => {
   if (quickDrops.length >= 3) {
     warn(
       `Un autre boîtier semble utiliser l'identifiant « ${DEVICE_ID} » (connexion reprise 3 fois en 30 s). ` +
-        `Arrête l'autre faux boîtier, ou lance celui-ci avec un autre identifiant : DEVICE_ID=box-02 npm start`,
+        `Arrête l'autre faux boîtier ou débranche le vrai boîtier, ou lance celui-ci avec un autre identifiant : DEVICE_ID=box-02 npm start`,
     );
     if (process.stdin.isTTY) process.stdin.setRawMode(false);
     process.exit(2);
@@ -157,7 +162,7 @@ client.on("message", (topic, payload) => {
   }
 
   if (topic === TOPICS.thresholds) handleThresholds(message);
-  else if (topic === TOPICS.cmdLed) handleCommand(message);
+  else if (topic === TOPICS.cmd) handleCommand(message);
 });
 
 /** T5 : nouveau profil de seuils envoyé par l'app (changement d'activité ou réglage). */

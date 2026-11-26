@@ -40,13 +40,13 @@ Exemple, un deuxième boîtier en parallèle : `DEVICE_ID=box-02 npm start`.
 ## Observer les messages
 
 ```bash
-docker exec -it m2dfs-mosquitto mosquitto_sub -t 'tracker/#' -v
+docker exec -it m2dfs-mosquitto mosquitto_sub -t 'devices/#' -v
 ```
 
 Envoyer une commande au boîtier à la main :
 
 ```bash
-docker exec m2dfs-mosquitto mosquitto_pub -t tracker/box-01/cmd/led -q 1 \
+docker exec m2dfs-mosquitto mosquitto_pub -t devices/box-01/cmd -q 1 \
   -m '{"id":"c-1","level":"red","reason":"storm","duration_s":30}'
 ```
 

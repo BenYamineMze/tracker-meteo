@@ -4,7 +4,7 @@
 // défaut. Comme ça je peux lancer plusieurs boîtiers en même temps sans toucher
 // au code, par exemple :  DEVICE_ID=box-02 npm start
 
-/** Identifiant du boîtier : il apparaît dans tous les topics (tracker/{id}/...). */
+/** Identifiant du boîtier : il apparaît dans tous les topics (devices/{id}/...). */
 export const DEVICE_ID = process.env.DEVICE_ID ?? "box-01";
 
 /** Adresse du broker. Le boîtier utilise MQTT « classique » (TCP, port 1883). */
@@ -31,9 +31,9 @@ export const FIRMWARE_VERSION = "0.1.0-sim";
 
 /** Tous les topics du boîtier, construits une seule fois à partir de l'identifiant. */
 export const TOPICS = {
-  telemetry: `tracker/${DEVICE_ID}/telemetry`, // T1 : je publie mes mesures
-  status: `tracker/${DEVICE_ID}/status`, // T2 : je publie si je suis en ligne
-  state: `tracker/${DEVICE_ID}/state`, // T3 : je publie la couleur de mes LEDs
-  cmdLed: `tracker/${DEVICE_ID}/cmd/led`, // T4 : j'écoute les commandes de LED
-  thresholds: `tracker/${DEVICE_ID}/config/thresholds`, // T5 : j'écoute les seuils
+  telemetry: `devices/${DEVICE_ID}/telemetry`, // T1 : je publie mes mesures
+  status: `devices/${DEVICE_ID}/status`, // T2 : je publie si je suis en ligne
+  state: `devices/${DEVICE_ID}/state`, // T3 : je publie la couleur de mes LEDs
+  cmd: `devices/${DEVICE_ID}/cmd`, // T4 : j'écoute les commandes de LED
+  thresholds: `devices/${DEVICE_ID}/config/thresholds`, // T5 : j'écoute les seuils
 };

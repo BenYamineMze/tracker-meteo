@@ -11,7 +11,7 @@
 /** Niveau de sécurité affiché par les LEDs. */
 export type SafetyLevel = "green" | "orange" | "red";
 
-/** T1 — tracker/{id}/telemetry — mesures envoyées toutes les 5 s. */
+/** T1 — devices/{id}/telemetry — mesures envoyées toutes les 5 s. */
 export type Telemetry = {
   ts: number;
   temp_c: number;
@@ -20,7 +20,7 @@ export type Telemetry = {
   press_hpa: number;
 };
 
-/** T2 — tracker/{id}/status — retained, publié aussi en Last Will. */
+/** T2 — devices/{id}/status — retained, publié aussi en Last Will. */
 export type DeviceStatus =
   | { online: true; fw: string; ts: number }
   /** Last Will : enregistré à l'avance par le broker, donc sans horodatage. */
@@ -33,7 +33,7 @@ export type LevelReason =
   | "hum_high"
   | "storm";
 
-/** T3 — tracker/{id}/state — retained, publié à chaque changement de niveau. */
+/** T3 — devices/{id}/state — retained, publié à chaque changement de niveau. */
 export type DeviceState = {
   ts: number;
   level: SafetyLevel;
@@ -42,7 +42,7 @@ export type DeviceState = {
   reasons: LevelReason[];
 };
 
-/** T4 — tracker/{id}/cmd/led — commande envoyée au boîtier. */
+/** T4 — devices/{id}/cmd — commande envoyée au boîtier. */
 export type LedCommand = {
   /** Identifiant unique, pour ignorer un doublon (QoS 1). */
   id: string;
@@ -60,7 +60,7 @@ export type Bounds = {
   red_above?: number;
 };
 
-/** T5 — tracker/{id}/config/thresholds — retained. Un profil par activité (D9). */
+/** T5 — devices/{id}/config/thresholds — retained. Un profil par activité (D9). */
 export type Thresholds = {
   version: number;
   activity: Activity;
@@ -68,7 +68,7 @@ export type Thresholds = {
   hum_pct: Bounds;
 };
 
-/** T6 — tracker/{id}/alert — événement d'alerte de sécurité. */
+/** T6 — devices/{id}/alert — événement d'alerte de sécurité. */
 export type Alert = {
   id: string;
   ts: number;
@@ -84,7 +84,7 @@ export type Alert = {
 /** Type d'activité d'une sortie. */
 export type Activity = "run" | "hike" | "fishing";
 
-/** T7 — tracker/{id}/session — début ou fin d'une sortie. */
+/** T7 — devices/{id}/session — début ou fin d'une sortie. */
 export type SessionEvent =
   | {
       event: "start";
@@ -106,7 +106,7 @@ export type SessionEvent =
       reason: "user" | "alert";
     };
 
-/** T8 — tracker/{id}/position — point GPS pendant une sortie. */
+/** T8 — devices/{id}/position — point GPS pendant une sortie. */
 export type Position = {
   session_id: string;
   ts: number;

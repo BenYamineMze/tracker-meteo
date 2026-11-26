@@ -1,0 +1,6 @@
+# Mots de passe Wi-Fi et adresse du broker : jamais dans le dépôt.
+secrets.h
+# Fichiers de compilation
+build/
+# Sketch d'enrôlement du lab : identifiants Wi-Fi
+lab_enroll_r4/arduino_secrets.h

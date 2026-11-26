@@ -9,14 +9,14 @@ const WS_PORT = 9001;
 
 /** Topics du contrat MQTT (docs/architecture.md) pour un boîtier donné. */
 export function topicsFor(deviceId: string) {
-  const base = `tracker/${deviceId}`;
+  const base = `devices/${deviceId}`;
   return {
     /** Tous les topics du boîtier, pour un seul abonnement. */
     all: `${base}/#`,
     telemetry: `${base}/telemetry`, // T1
     status: `${base}/status`, // T2
     state: `${base}/state`, // T3
-    cmdLed: `${base}/cmd/led`, // T4
+    cmd: `${base}/cmd`, // T4
     thresholds: `${base}/config/thresholds`, // T5
     alert: `${base}/alert`, // T6
     session: `${base}/session`, // T7

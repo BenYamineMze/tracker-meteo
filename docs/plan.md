@@ -27,13 +27,18 @@
 - [ ] Onglet Historique alimenté par les vraies sorties
 - [ ] Durée de conservation des positions
 
-### W. Firmware ESP32 dans Wokwi (dès que l'outil du cours est prêt)
-- [ ] Installation (PlatformIO + Wokwi), circuit : DHT22, BMP180, 3 LEDs
-- [ ] Wi-Fi, MQTT, Last Will, mesures
-- [ ] Seuils, commandes, LEDs (même logique que le faux boîtier)
-- [ ] Démo : chute de pression du BMP180 → alerte
+### W. Firmware du vrai boîtier (Arduino UNO R4 WiFi, D20)
+- [x] Outils (`arduino-cli`, Rosetta 2) et premier programme : texte sur la matrice, port série
+- [ ] Capteur BME280 et LEDs (à obtenir) ; lecture des mesures
+- [ ] Wi-Fi (partage de connexion du téléphone), MQTT, Last Will, mesures
+- [ ] Seuils, commandes, LEDs ou icônes sur la matrice (même logique que le faux boîtier)
+- [ ] Terrain : reconnexion automatique, alimentation sur batterie
+- [ ] Démo : chute de pression → alerte orage → LEDs rouges
 
 ### S. Sécurité (séance 7) et livrables
+- [x] Broker sécurisé du cours (mTLS, enrôlement par CSR, ACL) importé dans `backend/secure/`, adapté au contrat (préfixe `devices/`), vérifié en local (D22)
+- [ ] Enrôlement et mTLS dans le firmware `tracker_box`
+- [ ] Accès WSS authentifié pour l'app mobile et les proches
 - [ ] Authentification, ACL (proches en lecture seule sur `share/`, pas d'abonnement générique), TLS
 - [ ] `docs/securite.md` : risques, mesures en place, RGPD (position, consentement, conservation)
 - [ ] Sources pour les seuils de sécurité

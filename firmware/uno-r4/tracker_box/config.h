@@ -1,0 +1,38 @@
+// Configuration du boîtier : identifiant, topics, rythmes, broches.
+#pragma once
+
+// Identifiant du boîtier : il apparaît dans tous les topics (devices/{id}/...).
+// C'est aussi mon identifiant de client MQTT. Le faux boîtier utilise le MÊME
+// identifiant de client : si les deux tournent en même temps, le broker les
+// fait se déconnecter mutuellement, et le faux boîtier s'arrête (décision D17).
+#define DEVICE_ID "box-01"
+
+// Version du firmware, publiée dans le message `status`.
+#define FIRMWARE_VERSION "0.1.0-uno-r4"
+
+// Topics du contrat MQTT (docs/architecture.md).
+#define TOPIC_TELEMETRY  "devices/" DEVICE_ID "/telemetry"         // T1 : je publie mes mesures
+#define TOPIC_STATUS     "devices/" DEVICE_ID "/status"            // T2 : je dis si je suis en ligne
+#define TOPIC_STATE      "devices/" DEVICE_ID "/state"             // T3 : je publie la couleur de mes LEDs
+#define TOPIC_CMD    "devices/" DEVICE_ID "/cmd"           // T4 : j'écoute les commandes
+#define TOPIC_THRESHOLDS "devices/" DEVICE_ID "/config/thresholds" // T5 : j'écoute les seuils
+
+// Une mesure toutes les 5 s (contrat T1).
+const unsigned long TELEMETRY_INTERVAL_MS = 5000;
+
+// Keep-alive MQTT : sans nouvelles pendant 1,5 × ce délai, le broker publie
+// mon Last Will. Bas (10 s) pour voir le « hors ligne » arriver vite en démo.
+const unsigned long KEEPALIVE_MS = 10000;
+
+// Délai entre deux tentatives de reconnexion (Wi-Fi ou broker).
+const unsigned long RETRY_INTERVAL_MS = 5000;
+
+// Broches des LEDs externes (avec une résistance de 220 Ω chacune).
+// Sans LEDs branchées, ces broches ne servent à rien : la matrice affiche le niveau.
+const int PIN_LED_GREEN = 9;
+const int PIN_LED_ORANGE = 10;
+const int PIN_LED_RED = 11;
+
+// Tant que le capteur BME280 n'est pas branché, les mesures sont simulées
+// dans la carte (marche aléatoire, pilotable depuis le moniteur série).
+#define SENSOR_SIMULATED 1

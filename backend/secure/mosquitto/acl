@@ -1,0 +1,13 @@
+# lab-secured-v3 — ACL Mosquitto.
+# Deny-by-default. Réécrit par enroll.py. Ne pas renommer ce fichier (montage Docker).
+
+# ── App : observation et commandes ────────────────────────────────
+# [Tracker Météo] droits étendus au contrat MQTT du projet (docs/architecture.md).
+user app
+topic read  devices/#
+topic write devices/+/cmd
+topic write devices/+/config/thresholds
+topic write devices/+/alert
+topic write devices/+/session
+topic write devices/+/position
+topic readwrite share/#
