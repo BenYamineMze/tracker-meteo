@@ -87,7 +87,10 @@ L'adresse utilisée et l'état de la connexion sont visibles dans l'onglet Régl
 ## Démarrer la démo
 
 ```bash
-./scripts/start-demo.sh     # tous les services du Mac + état de santé
+make            # liste des commandes
+make start      # tous les services du Mac + état de santé
+make status     # état de santé seulement
+make stop       # arrêt des services
 ```
 
 Voir le [mémo des commandes](docs/memo-commandes.md) pour le détail.

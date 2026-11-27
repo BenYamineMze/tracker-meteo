@@ -3,6 +3,7 @@
 #
 #   ./scripts/start-demo.sh            # démarre ce qui manque, ne relance rien qui tourne déjà
 #   ./scripts/start-demo.sh --export   # refait aussi la version web (après un changement de l'app)
+#   ./scripts/start-demo.sh --status   # n'affiche que l'état de santé (ne démarre rien)
 #
 # Aucun secret n'est affiché : le jeton admin et les mots de passe restent dans leurs fichiers.
 # Journaux des services : .run/logs/ (non versionné). Arrêt : ./scripts/stop-demo.sh
@@ -13,12 +14,15 @@ mkdir -p "$LOGS"
 EXPECTED_IP="172.20.10.2"
 EXPORT=0
 [ "${1:-}" = "--export" ] && EXPORT=1
+STATUS=0
+[ "${1:-}" = "--status" ] && STATUS=1
 
 ok() { printf '  \033[32m✔\033[0m %s\n' "$1"; }
 ko() { printf '  \033[31m✘\033[0m %s\n' "$1"; }
 warn() { printf '  \033[33m!\033[0m %s\n' "$1"; }
 title() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 
+if [ $STATUS -eq 0 ]; then  # --status : on saute directement à l'état de santé
 # ---------------------------------------------------------------------------
 title "1. Réseau et Docker"
 # ---------------------------------------------------------------------------
@@ -78,6 +82,7 @@ if [ $EXPORT -eq 1 ] || [ ! -f "$ROOT/mobile/dist-web/index.html" ]; then
 fi
 start "Page de suivi" "serve_web.py" "cd '$ROOT' && exec python3 -u backend/web/serve_web.py"
 
+fi
 # ---------------------------------------------------------------------------
 title "4. État de santé"
 # ---------------------------------------------------------------------------

@@ -11,13 +11,22 @@ dépôt (`~/tracker-meteo`). Les explications détaillées sont dans les README 
 
 ## 1. Démarrer toute la chaîne (démo)
 
-**En une commande** (recommandé) :
+**En une commande** (recommandé), depuis la racine du dépôt :
 
-```bash
-./scripts/start-demo.sh            # démarre ce qui manque, puis affiche l'état de santé
-./scripts/start-demo.sh --export   # idem, en refaisant la version web (après un changement de l'app)
-./scripts/stop-demo.sh             # arrête les services Python ; --all arrête aussi les conteneurs
-```
+| Commande | Effet |
+|---|---|
+| `make` | liste toutes les commandes |
+| `make start` | démarre ce qui manque, puis affiche l'état de santé |
+| `make start-web` | idem, en refaisant la version web (après un changement de l'app) |
+| `make status` | état de santé seulement (ne démarre rien) |
+| `make stop` / `make stop-all` | arrête les services Python / et aussi les conteneurs |
+| `make logs` | suit les journaux des services |
+| `make test` | toutes les vérifications, comme la CI |
+| `make install-ios APPLE_TEAM_ID=…` | installe l'app sur l'iPhone branché |
+| `make build-android` | construit l'AAB pour le Play Store |
+| `make firmware` / `make upload` / `make monitor` | compile / téléverse le firmware / moniteur série |
+
+Les cibles appellent `scripts/start-demo.sh` et `scripts/stop-demo.sh`, utilisables aussi directement.
 
 Le script vérifie le réseau, lance Docker si besoin, démarre les conteneurs et les services
 (sans jamais afficher de secret), puis contrôle chaque port, la connexion du boîtier et **le temps
