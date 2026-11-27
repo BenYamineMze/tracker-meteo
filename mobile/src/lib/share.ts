@@ -52,8 +52,3 @@ export function followLink(code: string): string | null {
   const host = Constants.expoConfig?.hostUri;
   return host ? `http://${host}/suivre/${code}` : null;
 }
-
-/** Lien vers la position sur OpenStreetMap (fonctionne partout, sans clé ni application). */
-export function mapLink(lat: number, lon: number): string {
-  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`;
-}

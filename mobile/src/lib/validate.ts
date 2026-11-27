@@ -10,7 +10,7 @@
  * TypeScript sait ensuite que la valeur a le bon type.
  */
 import type { Alert, DeviceState, DeviceStatus, LevelReason, SafetyLevel, Telemetry } from "@/types/mqtt";
-import type { ShareAlert, SharedPosition, ShareStatus } from "@/types/share";
+import type { ShareAlert, ShareAnswer, SharedPosition, ShareRequest, ShareStatus } from "@/types/share";
 
 const LEVELS: SafetyLevel[] = ["green", "orange", "red"];
 const REASONS: LevelReason[] = ["temp_low", "temp_high", "hum_high", "storm"];
@@ -105,6 +105,21 @@ function isName(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 40;
 }
 
+/** Champ optionnel : absent, ou présent et valide. */
+function optional(value: unknown, check: (v: unknown) => boolean): boolean {
+  return value === undefined || check(value);
+}
+
+function isWeatherOrNull(value: unknown): boolean {
+  if (value === null) return true;
+  return (
+    isObject(value) &&
+    isNumber(value.temp_c) &&
+    isNumber(value.hum_pct) &&
+    (value.press_trend === null || ["falling", "stable", "rising"].includes(value.press_trend as string))
+  );
+}
+
 /** T9 — statut partagé par un sportif. */
 export function isShareStatus(value: unknown): value is ShareStatus {
   if (!isObject(value) || !isNumber(value.ts) || !isName(value.name)) return false;
@@ -121,7 +136,42 @@ export function isShareStatus(value: unknown): value is ShareStatus {
     (value.home === null ||
       (isObject(value.home) && isNumber(value.home.distance_km) && isNumber(value.home.eta_min))) &&
     isPositionOrNull(value.position) &&
-    POLICIES.includes(value.position_policy as string)
+    POLICIES.includes(value.position_policy as string) &&
+    // Ajouts D31 (optionnels).
+    optional(value.weather, isWeatherOrNull) &&
+    optional(value.distance_km, (v) => isNumber(v) && v >= 0) &&
+    optional(value.speed_kmh, (v) => v === null || (isNumber(v) && v >= 0)) &&
+    optional(value.device_online, (v) => typeof v === "boolean") &&
+    optional(value.position_granted, (v) => typeof v === "boolean")
+  );
+}
+
+/** Identifiant court (demande, réponse) : il est recopié et comparé, pas affiché. */
+function isId(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 40;
+}
+
+/**
+ * T11 — demande de position envoyée par un proche (D31).
+ * Le prénom est affiché au sportif : longueur bornée, comme pour un statut.
+ */
+export function isShareRequest(value: unknown): value is ShareRequest {
+  return (
+    isObject(value) &&
+    isId(value.id) &&
+    isNumber(value.ts) &&
+    isName(value.from) &&
+    value.kind === "position"
+  );
+}
+
+/** T12 — réponse du sportif à une demande (D31). */
+export function isShareAnswer(value: unknown): value is ShareAnswer {
+  return (
+    isObject(value) &&
+    isId(value.request_id) &&
+    isNumber(value.ts) &&
+    (value.result === "accepted" || value.result === "refused" || value.result === "no_session")
   );
 }
 

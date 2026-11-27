@@ -210,6 +210,8 @@ L'effacer ensuite (`history -c`) ou taper un espace avant la commande.
 | LED rouge alors que tout est calme | commande de l'app encore active (30 min) | touche `c`, ou attendre, ou RESET |
 | `! DHT11 : lecture impossible` | câblage du capteur | vérifier `+` 5V / `out` D2 / `−` GND, puis `r` |
 | L'app affiche « Déconnecté » | broker arrêté, compte absent, ou CA non approuvée sur l'iPhone | `docker ps`, Réglages > Compte, profil de la CA |
+| Lien de suivi : « Connexion requise » | le navigateur n'a pas de compte | entrer le compte `proche` |
+| Lien de suivi : « certificat non reconnu » | l'appareil du proche ne connaît pas la CA du lab | approuver `ca.crt` sur cet appareil (profil iOS, ou trousseau macOS) |
 | Grafana vide | `historian.py` arrêté | le relancer (les données manquantes sont perdues) |
 | Historique de l'app : « Serveur d'historique injoignable » | `api.py` arrêté, ou pare-feu du Mac | lancer `api.py` ; autoriser Python dans le pare-feu |
 | Une sortie manque dans l'historique | `historian.py` arrêté à la fin de la sortie | `historian.py rebuild` |

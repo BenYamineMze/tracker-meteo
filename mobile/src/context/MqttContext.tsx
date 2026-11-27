@@ -8,12 +8,14 @@ import {
   isDeviceState,
   isDeviceStatus,
   isShareAlert,
+  isShareAnswer,
+  isShareRequest,
   isShareStatus,
   isTelemetry,
   parseJson,
 } from "@/lib/validate";
 import type { Alert, DeviceState, DeviceStatus, Telemetry } from "@/types/mqtt";
-import type { ShareAlert, ShareStatus } from "@/types/share";
+import type { ShareAlert, ShareAnswer, ShareRequest, ShareStatus } from "@/types/share";
 
 /** État de la connexion de l'APP au broker (à ne pas confondre avec celle du boîtier, T2). */
 export type Connection = "connecting" | "connected" | "offline";
@@ -56,6 +58,14 @@ type MqttContextValue = {
   shareStatuses: Record<string, ShareStatus>;
   /** Dernière alerte reçue (T10) pour chaque code suivi. */
   shareAlerts: Record<string, ShareAlert>;
+  /** Dernière réponse (T12) à une de mes demandes de position, pour chaque code suivi. */
+  shareAnswers: Record<string, ShareAnswer>;
+
+  // --- Mon propre partage (mode sportif) ---
+  /** Mon code de partage : l'app écoute les demandes de position qui lui sont adressées (T11). */
+  setOwnShareCode: (code: string | null) => void;
+  /** Fonction appelée à chaque demande de position reçue (T11), déjà validée. */
+  setShareRequestHandler: (handler: ((request: ShareRequest) => void) | null) => void;
 };
 
 const MqttContext = createContext<MqttContextValue | null>(null);
@@ -72,6 +82,10 @@ const HISTORY_S = 60 * 60;
  * Les écrans lisent ces valeurs avec `useMqtt()` et se redessinent à chaque
  * nouveau message.
  */
+/** Message affiché quand le broker ne répond pas, ou que son certificat est refusé. */
+const UNREACHABLE =
+  "Broker injoignable, ou certificat non reconnu : la CA du lab doit être approuvée sur cet appareil.";
+
 export function MqttProvider({ children }: { children: ReactNode }) {
   const [brokerUrl] = useState(getBrokerUrl);
   const [connection, setConnection] = useState<Connection>("connecting");
@@ -83,6 +97,15 @@ export function MqttProvider({ children }: { children: ReactNode }) {
   const [followedCodes, setFollowedCodes] = useState<string[]>([]);
   const [shareStatuses, setShareStatuses] = useState<Record<string, ShareStatus>>({});
   const [shareAlerts, setShareAlerts] = useState<Record<string, ShareAlert>>({});
+  const [shareAnswers, setShareAnswers] = useState<Record<string, ShareAnswer>>({});
+  const [ownShareCode, setOwnShareCode] = useState<string | null>(null);
+  // Qui traite les demandes de position : le contexte de partage (ShareContext).
+  const requestHandlerRef = useRef<((request: ShareRequest) => void) | null>(null);
+  // Mon code, lu par le gestionnaire de messages (créé une fois par connexion).
+  const ownShareCodeRef = useRef<string | null>(null);
+  useEffect(() => {
+    ownShareCodeRef.current = ownShareCode;
+  }, [ownShareCode]);
   // undefined : pas encore lus ; null : aucun compte enregistré sur cet appareil.
   const [credentials, setCredentialsState] = useState<Credentials | null | undefined>(undefined);
   const [connectionError, setConnectionError] = useState<string | null>(null);
@@ -120,6 +143,7 @@ export function MqttProvider({ children }: { children: ReactNode }) {
       // nos abonnements. On vide la liste pour que l'effet plus bas les refasse.
       subscribedCodesRef.current = new Set();
       setConnection("connected");
+      setConnectionError(null);
       // Un seul abonnement pour tous les topics du boîtier. QoS 1 : on ne veut rater
       // ni un changement d'état ni une alerte. Les messages retained (status, state)
       // arrivent tout de suite : l'écran est rempli dès la connexion.
@@ -127,6 +151,12 @@ export function MqttProvider({ children }: { children: ReactNode }) {
     });
     client.on("reconnect", () => setConnection("connecting"));
     client.on("offline", () => setConnection("offline"));
+    // Dans un navigateur, un certificat refusé ne déclenche pas « error » : la connexion
+    // se ferme, c'est tout. Si elle se ferme alors qu'on n'était pas connecté, j'explique
+    // pourquoi (sans écraser un message plus précis, comme un mot de passe refusé).
+    client.on("close", () => {
+      if (!client.connected) setConnectionError((current) => current ?? UNREACHABLE);
+    });
     client.on("error", (error: Error & { code?: number }) => {
       setConnection("offline");
       // Codes de refus du broker (CONNACK) : 4 = identifiant ou mot de passe incorrect,
@@ -135,9 +165,7 @@ export function MqttProvider({ children }: { children: ReactNode }) {
         setConnectionError("Identifiant ou mot de passe refusé par le broker.");
         client.end(true);
       } else {
-        setConnectionError(
-          "Broker injoignable, ou certificat non reconnu (la CA du lab est-elle installée sur ce téléphone ?).",
-        );
+        setConnectionError(UNREACHABLE);
       }
     });
 
@@ -172,6 +200,11 @@ export function MqttProvider({ children }: { children: ReactNode }) {
           setShareStatuses((previous) => ({ ...previous, [code]: message }));
         } else if (flux === "alert" && isShareAlert(message)) {
           setShareAlerts((previous) => ({ ...previous, [code]: message }));
+        } else if (flux === "answer" && isShareAnswer(message)) {
+          setShareAnswers((previous) => ({ ...previous, [code]: message }));
+        } else if (flux === "request" && code === ownShareCodeRef.current && isShareRequest(message)) {
+          // Une demande adressée à MOI (T11). Celles des autres codes que je suis sont ignorées.
+          requestHandlerRef.current?.(message);
         }
       }
       // Les autres topics (cmd, config/thresholds, session, position) sont
@@ -180,6 +213,9 @@ export function MqttProvider({ children }: { children: ReactNode }) {
 
     // Nettoyage : fermer la connexion quand l'app se ferme (ou au rechargement à chaud).
     return () => {
+      // Fermeture voulue (déconnexion, changement de compte) : je retire d'abord les
+      // écouteurs, sinon « close » afficherait une fausse erreur de connexion.
+      client.removeAllListeners();
       client.end(true);
       clientRef.current = null;
     };
@@ -207,7 +243,19 @@ export function MqttProvider({ children }: { children: ReactNode }) {
     }
   }, [connection, followedCodes]);
 
-  const publish =(topic: string, data: unknown, options: PublishOptions) => {
+  // Mon code de partage : j'écoute les demandes de position qui me sont adressées (T11).
+  const ownSubscribedRef = useRef<string | null>(null);
+  useEffect(() => {
+    const client = clientRef.current;
+    if (!client || connection !== "connected") return;
+    if (ownSubscribedRef.current !== null && ownSubscribedRef.current !== ownShareCode) {
+      client.unsubscribe(`share/${ownSubscribedRef.current}/request`);
+    }
+    if (ownShareCode !== null) client.subscribe(`share/${ownShareCode}/request`, { qos: 1 });
+    ownSubscribedRef.current = ownShareCode;
+  }, [connection, ownShareCode]);
+
+  const publish = (topic: string, data: unknown, options: PublishOptions) => {
     const client = clientRef.current;
     if (!client?.connected) return;
     client.publish(topic, JSON.stringify(data), options);
@@ -254,6 +302,11 @@ export function MqttProvider({ children }: { children: ReactNode }) {
         setFollowedCodes,
         shareStatuses,
         shareAlerts,
+        shareAnswers,
+        setOwnShareCode,
+        setShareRequestHandler: (handler) => {
+          requestHandlerRef.current = handler;
+        },
       }}
     >
       {children}

@@ -101,6 +101,8 @@ démo en salle, données d'une personne).
 | R15 | **Fuite de secrets** dans le dépôt Git | clé privée ou mot de passe publié | élevé | `.gitignore` sur tous les secrets ; `.env` ; vérification avant chaque commit | ✅ |
 | R16 | **Suivi abusif** par un proche | continuer à suivre après une séparation | moyen (vie privée) | le sportif **régénère son code** : l'ancien lien n'affiche plus rien | ✅ |
 | R17 | **Énumération des partages** | un compte « proche » s'abonne à `share/#` | moyen | code de partage aléatoire de 8 caractères | ⚠️ limite (L4) |
+| R18 | **Harcèlement par demandes de position** | un proche insiste pour voir la position | moyen (vie privée, pression) | le sportif décide ; une demande à la fois ; demandes ignorées 10 min après un refus ; accord limité à une sortie et révocable | ✅ |
+| R19 | **Fausse demande ou fausse réponse** | un proche se fait passer pour le sportif et « accepte » à sa place | élevé | ACL : un proche ne peut écrire que `request`, jamais `answer` ni `status` ; vérifié | ✅ |
 
 ---
 
@@ -138,7 +140,7 @@ son firmware (`ca_pin.h`) ; l'iPhone l'a comme profil de confiance.
 |---|---|---|
 | `box-01` | sa commande, ses seuils | ses mesures, son statut, sa couleur |
 | `mze` (sportif) | son boîtier ; `share/#` | commandes, seuils, alertes, sorties, positions **de son boîtier** ; `share/#` |
-| `proche` | `share/#` | **rien** |
+| `proche` | `share/#` | **seulement** `share/+/request` (demande de position, D31) |
 | `historian` | `devices/#` | **rien** |
 | API Historique | les résumés des boîtiers que le compte peut lire | **rien** |
 
@@ -185,6 +187,7 @@ exactement les mêmes droits partout.
 | Sans la CA sur le téléphone, la connexion est refusée | iPhone | ✅ |
 | `historian` ne peut publier ni commande ni alerte | test dédié (D27) | ✅ refusé par le broker |
 | API : sans compte, mauvais mot de passe → 401 ; compte sans boîtier → 403 ; 5 échecs → 429 ; sortie d'un autre compte → 404 ; identifiant piégé → 404 | copie de l'API avec comptes temporaires (D28, D29) | ✅ |
+| Le compte `proche` peut écrire une demande de position, mais ni statut, ni alerte, ni réponse, ni commande | broker de test avec le même `acl-app` (D31) | ✅ |
 | Un orange ne remplace pas un rouge actif | firmware (D25) | ✅ |
 | Certificat expiré → plus de connexion, nouvelle approbation nécessaire | boîtier réel (27/11) | ✅ |
 | Démo complète : profil reçu, orage détecté, LED orange puis rouge, sortie terminée sur alerte | boîtier réel + iPhone | ✅ |
@@ -211,7 +214,7 @@ courant : elle révèle où vit et où se trouve une personne.
 | Pas de donnée inutile | pas de nom complet, pas d'adresse, pas de compte e-mail ; le « lieu » d'une sortie est son **heure de départ** |
 | Position seulement pendant une sortie | le GPS n'est suivi qu'entre le début et la fin d'une sortie ; points imprécis (> 30 m) écartés |
 | Maison locale | la maison reste **sur le téléphone** ; les proches ne voient qu'une distance |
-| Partage choisi | position partagée **jamais**, **en cas d'alerte** (par défaut) ou **toujours** : choix du sportif (D14) |
+| Partage choisi | position partagée **jamais**, **en cas d'alerte** (par défaut) ou **toujours** : choix du sportif (D14) ; ou **au cas par cas**, quand un proche la demande, pour une seule sortie (D31) |
 | Proches non enregistrés | les messages `share/…` ne sont **pas stockés** dans l'historique |
 | Le chiffre, pas la trace | le résumé d'une sortie (distance, durée…) est gardé 30 jours, la trace GPS **7 jours** |
 
@@ -237,8 +240,8 @@ courant : elle révèle où vit et où se trouve une personne.
 
 - La sécurité exigée par le RGPD est l'objet de ce dossier (sections 3 à 5).
 - **Aucun sous-traitant ni transfert hors UE** : tout est hébergé sur le Mac du projet. Seules les
-  cartes (Plans d'Apple sur l'iPhone) sont fournies par un service externe, qui reçoit la zone affichée
-  à l'écran, comme pour n'importe quelle carte.
+  cartes sont fournies par un service externe (Plans d'Apple sur l'iPhone, OpenStreetMap dans un
+  navigateur), qui reçoit la zone affichée à l'écran, comme pour n'importe quelle carte.
 
 ### 6.6 Information de l'utilisateur
 
@@ -279,7 +282,8 @@ done
 ```
 
 **Fin du projet :**
-1. retirer le profil de la CA du lab de l'iPhone (Réglages > Général > VPN et gestion de l'appareil) ;
+1. retirer le profil de la CA du lab de l'iPhone (Réglages > Général > VPN et gestion de l'appareil) et du Mac
+   (`security delete-certificate -c "m2dfs-secured-v3-lab-ca" ~/Library/Keychains/login.keychain-db`) ;
 2. détruire `ca.key` et les autres clés privées ;
 3. supprimer les volumes InfluxDB et Grafana : `cd backend/history && docker compose down -v`.
 
@@ -297,7 +301,7 @@ done
 | L6 | Certificat de boîtier **sans renouvellement automatique** | réapprobation manuelle toutes les 8 h (48 h max) | renouvellement automatique tant que le boîtier n'est pas révoqué |
 | L7 | Token InfluxDB **administrateur** utilisé par `historian.py`, l'API et Grafana | une fuite du `.env` donne tous les droits sur la base | un token par service : écriture seule (historian), lecture seule (API, Grafana) |
 | L8 | Version navigateur : le compte est gardé dans le stockage local du navigateur | moins protégé que le trousseau | version web réservée à la démo ; session à durée limitée |
-| L9 | Le lien de suivi des proches pointe vers le serveur de développement d'Expo (HTTP) | lien non chiffré, valable seulement sur le réseau local | version web publiée en HTTPS |
+| L9 | Le lien de suivi des proches pointe vers le serveur de développement d'Expo (HTTP), et l'appareil du proche doit approuver la CA du lab (D30) | lien non chiffré, valable seulement sur le réseau local ; installation de la CA chez le proche | version web publiée en HTTPS, broker avec un certificat reconnu publiquement |
 | L10 | Comptes créés à la main par l'administrateur | ne passe pas à l'échelle | inscription dans l'app, avec vérification |
 
 Ces limites sont **connues et acceptées** dans le cadre d'un projet de démonstration sur réseau local.

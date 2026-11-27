@@ -1,0 +1,86 @@
+# Bilan par rapport à la fiche du module
+
+Module « Applications mobiles et connectées (IoT) ». Ce document compare la fiche du module avec ce
+que le projet fait, et liste ce qui reste. **À mettre à jour à chaque point traité.**
+
+Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
+
+*Dernière mise à jour : 27/11/2026.*
+
+---
+
+## Appli mobile multiplateforme
+
+| Attendu | État | Ce qu'on a |
+|---|---|---|
+| **Portable** | ✅ | Une seule base de code React Native / Expo : iPhone et navigateur, testés en vrai. Android non testé. |
+| **Performant** | ⚠️ | Mesures en QoS 0 (rien ne bloque), historique moyenné côté serveur (150 points au plus par courbe), points GPS imprécis écartés. **Rien n'est mesuré** (temps de chargement, mémoire). |
+| **Maintenable** | ⚠️ | TypeScript strict, ESLint, contextes séparés, code commenté, 31 décisions documentées. **Pas de tests automatisés.** |
+| **Prod, QoS** | ✅ | QoS choisie par message (0 mesures, 1 alertes et commandes), `retained` pour les états, Last Will, comptes, TLS. |
+| **Usage batterie** | ⚠️ | GPS toutes les 10 s ou 10 m, seulement pendant une sortie. Mais haute précision demandée, consommation **non mesurée**, boîtier sur batterie **non testé**. |
+
+## Dialogue IoT
+
+| Attendu | État | Ce qu'on a |
+|---|---|---|
+| **Temps réel** | ✅ | MQTT sur WebSocket chiffré ; mesures toutes les 5 s ; alertes et suivi des proches en direct. |
+| **Capteurs / mesures** | ✅ | DHT11 réel (température, humidité), pression simulée, scénarios de démo au clavier (D26). |
+| **Contrôle** | ✅ | Commandes de LEDs (orange, rouge) avec expiration ; une commande ne peut jamais adoucir le calcul du boîtier (D25). |
+| **Configuration** | ✅ | Seuils par activité envoyés au boîtier (`retained`, relus au redémarrage). |
+| **Mise à jour, coupures** | ⚠️ | **Coupures** gérées : calcul local, Last Will, reconnexion, retard calculé chez le proche, historique à côté du flux direct. **Mise à jour du firmware** : par USB seulement (pas d'OTA). |
+
+## Natif pur abordé
+
+| Attendu | État | Ce qu'on a |
+|---|---|---|
+| **Killing** (app tuée par le système) | ❌ | Non traité : app fermée → plus de suivi GPS ni de surveillance de l'orage. Le boîtier continue d'alerter et le proche voit « pas de nouvelles depuis… ». À expliquer à l'oral ; idéalement, localisation en arrière-plan. |
+| **Swift iOS** | ❌ | Pas de code Swift écrit par nous. Natif utilisé à travers les bibliothèques : carte Plans (MapKit), trousseau iOS (Keychain). |
+
+## Déploiement Arduino et ESP32
+
+| Attendu | État | Ce qu'on a |
+|---|---|---|
+| Déploiement | ✅ | Vrai boîtier Arduino UNO R4 WiFi (ESP32-S3 pour le Wi-Fi), `arduino-cli` (D20, D21). |
+| **Mise à jour** | ⚠️ | Par USB seulement. |
+
+## Fil rouge
+
+| Attendu | État |
+|---|---|
+| Lire en temps réel les données d'un capteur via MQTT | ✅ |
+| Les afficher | ✅ accueil, sortie, historique, détail d'une sortie, Grafana |
+| Alerter en cas de seuil dépassé | ✅ seuils par activité, orage par tendance de pression, LED orange puis rouge, notification, relais aux proches |
+| Synchroniser avec un back-end **cloud** | ⚠️ InfluxDB, API et Grafana tournent **sur le Mac** (Docker), pas dans le cloud (D27, D28) |
+| Démo live et discussion des choix | ⚠️ éléments prêts, **déroulé à écrire** |
+
+## Livrable
+
+| Attendu | État |
+|---|---|
+| Code source | ✅ dépôt Git |
+| **Application déployée sur un device de test** | ⚠️ tourne sur l'iPhone **dans Expo Go**, pas installée comme une vraie app |
+| Firmware IoT (ou simulateur) | ✅ les deux (`firmware/uno-r4`, `firmware/simulator`) |
+| Documentation technique | ✅ `architecture.md`, `decisions.md`, `explications.md`, `memo-commandes.md`, README ; synthèse finale à faire |
+| Dossier sécurité | ✅ `securite.md` : 19 risques, mesures, vérifications, RGPD, procédures, limites |
+
+---
+
+## Au-delà de la fiche
+
+- Sécurité du lab du cours adaptée au projet : enrôlement par CSR, mTLS, ACL par rôle (D22 à D24).
+- Suivi par les proches : lien de suivi, SOS, carte intégrée, demande de position avec accord (D13 à D18, D30, D31).
+- Historique InfluxDB + Grafana, API sécurisée, onglet Historique et détail des sorties (D27 à D29).
+- Dossier RGPD : minimisation, durées de conservation, droits des personnes.
+
+## Ce qui reste, par priorité
+
+| # | Point | Pourquoi | État |
+|---|---|---|---|
+| 1 | **App installée sur l'iPhone** (build de développement ou EAS, au lieu d'Expo Go) | livrable explicite | ❌ |
+| 2 | **Natif et « killing »** : expliquer le comportement quand iOS tue l'app ; localisation en arrière-plan ; petit module Swift | lignes « Killing » et « Swift iOS » | ❌ |
+| 3 | **Tests automatisés** (détection d'orage, validation des messages, distances) | « Maintenable » | ❌ |
+| 4 | **Back-end cloud** : déployer, ou défendre l'auto-hébergement (RGPD) avec le prof | « back-end cloud » | ⚠️ |
+| 5 | **Batterie** : mesurer, puis ajuster le GPS ; boîtier sur batterie | « Usage batterie » | ⚠️ |
+| 6 | **Mise à jour du firmware** : limite assumée, ou OTA | « Mise à jour » | ⚠️ |
+| 7 | **Démo** : déroulé, pitch, vérifications avant de passer | « Présentation en démo live » | ❌ |
+| 8 | Sources des seuils ; tests SOS, GPS dehors | crédibilité | ⚠️ |

@@ -1,9 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ActivitySelector } from "@/components/ActivitySelector";
+import { LoginForm } from "@/components/LoginForm";
 import { Screen } from "@/components/Screen";
 import { ThresholdEditor } from "@/components/ThresholdEditor";
 import { activities } from "@/constants/activities";
@@ -21,9 +22,6 @@ import type { Activity } from "@/types/mqtt";
 export default function ReglagesScreen() {
   const { activity, profiles, updateProfile, resetProfile } = useActivity();
   const { brokerUrl, connection, username, setCredentials, connectionError } = useMqtt();
-  // Formulaire du compte : le mot de passe n'est jamais réaffiché une fois enregistré.
-  const [loginName, setLoginName] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
   const { home, setHome, setHomeHere, locationMode, setLocationMode, session } = useSession();
   // Activité dont on modifie les seuils (par défaut : l'activité choisie).
   const [editing, setEditing] = useState<Activity>(activity);
@@ -158,39 +156,9 @@ export default function ReglagesScreen() {
               </Pressable>
             </>
           ) : (
-            <>
-              <TextInput
-                value={loginName}
-                onChangeText={setLoginName}
-                placeholder="Identifiant"
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.input}
-              />
-              <TextInput
-                value={loginPassword}
-                onChangeText={setLoginPassword}
-                placeholder="Mot de passe"
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.input}
-              />
-              <Pressable
-                style={({ pressed }) => [styles.smallButton, styles.smallButtonSelected, pressed && styles.pressed]}
-                onPress={() => {
-                  if (loginName.trim() === "" || loginPassword === "") return;
-                  setCredentials({ username: loginName.trim(), password: loginPassword });
-                  setLoginPassword("");
-                }}
-              >
-                <Text style={[styles.smallButtonText, styles.smallButtonTextSelected]}>Se connecter</Text>
-              </Pressable>
-            </>
+            <LoginForm />
           )}
-          {connectionError !== null && <Text style={styles.error}>{connectionError}</Text>}
+          {username !== null && connectionError !== null && <Text style={styles.error}>{connectionError}</Text>}
           <Text style={styles.hint}>
             Le mot de passe est rangé dans le stockage chiffré du téléphone et ne voyage que dans la
             connexion chiffrée (WSS).
@@ -322,14 +290,6 @@ const styles = StyleSheet.create({
     ...typography.label,
     fontSize: 13,
     color: colors.textPrimary,
-  },
-  input: {
-    ...typography.body,
-    color: colors.textPrimary,
-    backgroundColor: colors.tile,
-    borderRadius: radius.tile,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
   },
   error: {
     ...typography.label,

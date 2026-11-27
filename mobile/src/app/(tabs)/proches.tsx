@@ -27,9 +27,9 @@ const POLICIES: { value: PositionPolicy; label: string; hint: string }[] = [
  * personnes que JE suis. Une même personne peut faire les deux.
  */
 export default function ProchesScreen() {
-  const { code, name, setName, policy, setPolicy, regenerateCode } = useShare();
+  const { code, name, setName, policy, setPolicy, regenerateCode, positionGranted, stopGrant } = useShare();
   const { followed, follow, unfollow } = useFollow();
-  const { shareStatuses, shareAlerts } = useMqtt();
+  const { shareStatuses, shareAlerts, username } = useMqtt();
 
   const [input, setInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
@@ -67,7 +67,8 @@ export default function ProchesScreen() {
           <TextInput
             value={name}
             onChangeText={setName}
-            placeholder="Ton prénom"
+            // Sans prénom, mes proches voient le nom de mon compte.
+            placeholder={username ? `Ton prénom (sinon « ${username} »)` : "Ton prénom"}
             placeholderTextColor={colors.textMuted}
             maxLength={40}
             style={styles.input}
@@ -138,6 +139,18 @@ export default function ProchesScreen() {
             })}
           </View>
           <Text style={styles.hint}>{POLICIES.find((p) => p.value === policy)?.hint}</Text>
+          {/* Demande d'un proche acceptée (D31) : elle prime sur le réglage jusqu'à la fin de la sortie. */}
+          {positionGranted && (
+            <View style={styles.confirm}>
+              <Text style={styles.hint}>
+                Tu as accepté une demande : ta position est visible par tes proches jusqu&apos;à la fin de
+                cette sortie.
+              </Text>
+              <Pressable style={({ pressed }) => [styles.secondary, pressed && styles.pressed]} onPress={stopGrant}>
+                <Text style={styles.secondaryText}>Arrêter de partager</Text>
+              </Pressable>
+            </View>
+          )}
           <Text style={styles.hint}>
             Ton adresse n&apos;est jamais partagée : tes proches voient seulement ta distance de la maison.
             Les boutons SOS et « Tout va bien » sont sur l&apos;écran Sortie.

@@ -290,6 +290,31 @@ Il est mis à jour à chaque décision importante.
 - **Vérifié sur iPhone :** le détail s'ouvre en touchant une sortie (trace, courbes, alertes).
 - **Sortie tout juste terminée :** son résumé n'est peut-être pas encore calculé ; l'écran invite à réessayer quelques secondes plus tard.
 
+## D30 — Lien de suivi : connexion avec le compte « proche »
+*Date : 27/11/2026*
+
+- **Constat :** depuis la sécurisation du broker (D24), il faut un compte pour se connecter. Un navigateur qui ouvrait le lien de suivi n'en avait pas : l'écran restait sur « Connexion en cours… », sans explication. Deuxième obstacle : le navigateur ne connaît pas la CA du lab, il refuse donc la connexion chiffrée au broker (`WebSocket … failed`), et ce refus ne déclenchait aucun message.
+- **Choix :** l'écran de suivi demande le **compte « proche »** que le sportif donne avec le lien (lecture seule de l'espace de partage, D24). Formulaire commun avec Réglages (`components/LoginForm.tsx`) ; lien « Changer de compte » si la connexion échoue.
+- **Messages :** une connexion fermée avant d'aboutir affiche maintenant « Broker injoignable, ou certificat non reconnu : la CA du lab doit être approuvée sur cet appareil » (un mot de passe refusé garde son propre message). Une déconnexion voulue n'affiche plus de fausse erreur.
+- **Prérequis pour l'appareil du proche :** approuver la CA du lab, comme sur l'iPhone (profil iOS, trousseau macOS…). Sans elle, la connexion est refusée : c'est la protection contre un faux broker, pas un bug.
+- **Vérifié dans un navigateur :** formulaire affiché, message explicite sans la CA, retour au formulaire avec « Changer de compte ».
+- **Vérifié sur le Mac (27/11) :** CA approuvée dans le trousseau, compte `proche`, suivi en direct de la sortie lancée sur l'iPhone.
+
+## D31 — Suivi enrichi : carte intégrée, plus d'informations, demande de position
+*Date : 27/11/2026*
+
+- **Carte intégrée :** la fiche d'une personne suivie affiche directement sa **dernière position** sur une carte, au lieu d'un lien : Plans sur téléphone (`PositionMap.tsx`), OpenStreetMap intégré dans un navigateur (`PositionMap.web.tsx`). Un cercle montre la précision du GPS. Seule la dernière position est montrée, jamais la trace.
+- **Plus d'informations dans le statut (T9) :** météo sur place mesurée par le boîtier (température, humidité, tendance de la pression), distance parcourue, vitesse moyenne, boîtier connecté ou non. Champs optionnels : un statut d'une ancienne version reste lisible.
+- **Nom de la personne :** les proches voient le prénom choisi, sinon le **nom du compte** (`mze` → « Mze »), plus jamais « Sportif ».
+- **Demande de position (T11, T12) :** si la position n'est pas partagée, le proche peut la **demander**. Le sportif reçoit une fenêtre et une notification, et **décide** : accepter (position visible jusqu'à la fin de la sortie, arrêt possible à tout moment dans Proches) ou refuser.
+- **Sécurité :**
+  - ACL : le compte `proche` obtient **une seule** écriture, `share/+/request`. Vérifié sur un broker de test avec le même fichier `acl-app` : demande autorisée ; statut, alerte, réponse et commande du boîtier refusés ;
+  - demandes **validées** à la réception (prénom de 1 à 40 caractères, champs attendus) ;
+  - **anti-harcèlement** : une seule demande affichée à la fois, demandes d'un proche refusé ignorées pendant 10 min ;
+  - sans sortie en cours, réponse automatique « pas de sortie » : aucune position n'est envoyée, le sportif n'est pas dérangé.
+- **Vérifié (27/11) :** demande envoyée depuis le Mac (compte `proche`), acceptée sur l'iPhone, carte affichée chez le proche.
+- **RGPD :** le consentement au partage de la position devient aussi possible **au cas par cas**, limité à une sortie. OpenStreetMap reçoit la zone affichée par la carte du navigateur, comme Plans sur l'iPhone.
+
 ---
 
 ## Questions ouvertes

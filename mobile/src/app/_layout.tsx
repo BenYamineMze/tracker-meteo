@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 
+import { ShareRequestPrompt } from "@/components/ShareRequestPrompt";
 import { StormWatch } from "@/components/StormWatch";
 import { ThresholdsSync } from "@/components/ThresholdsSync";
 import { ActivityProvider } from "@/context/ActivityContext";
@@ -23,6 +24,8 @@ export default function RootLayout() {
               <ThresholdsSync />
               {/* Surveille la pression et déclenche l'alerte orage (T6 + T4). */}
               <StormWatch />
+              {/* Demande de position d'un proche : fenêtre par-dessus tous les écrans (T11, D31). */}
+              <ShareRequestPrompt />
 
               {/* Pas de barre de titre native : chaque écran dessine son propre en-tête. */}
               <Stack screenOptions={{ headerShown: false }}>

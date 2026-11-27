@@ -13,3 +13,6 @@ __pycache__/
 
 # [Tracker Météo] comptes des apps (mots de passe hachés)
 mosquitto/passwd
+
+# [Tracker Météo] identités de test des scripts du lab (clés privées) : jamais versionnées
+devices/

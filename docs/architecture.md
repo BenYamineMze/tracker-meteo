@@ -56,6 +56,8 @@ share/{shareCode}/{flux}
 | T8 | `devices/{id}/position` | App | Bridge | 0 | Non | Point GPS pendant une sortie (toutes les 10 s) |
 | T9 | `share/{code}/status` | App du sportif | Apps des proches | 1 | **Oui** | Résumé de la situation pour les proches |
 | T10 | `share/{code}/alert` | App du sportif | Apps des proches | 1 | Non | Alerte, SOS ou « tout va bien » relayé aux proches |
+| T11 | `share/{code}/request` | App d'un proche | App du sportif | 1 | Non | Demande à voir la position (D31) |
+| T12 | `share/{code}/answer` | App du sportif | Apps des proches | 1 | Non | Réponse à une demande de position (D31) |
 
 ### Pourquoi ces QoS ?
 
@@ -192,7 +194,12 @@ Pendant une sortie :
   "reasons": ["hum_high"],
   "home": { "distance_km": 3.2, "eta_min": 38 },
   "position": { "lat": 48.8402, "lon": 2.4553, "acc_m": 8, "ts": 1762438195 },
-  "position_policy": "alert"
+  "position_policy": "alert",
+  "weather": { "temp_c": 18.4, "hum_pct": 72, "press_trend": "falling" },
+  "distance_km": 3.21,
+  "speed_kmh": 5.1,
+  "device_online": true,
+  "position_granted": false
 }
 ```
 
@@ -206,6 +213,11 @@ Hors sortie :
 - `home` : calculé par l'app du sportif (distance à vol d'oiseau × 1,3 pour les détours, divisée par la vitesse moyenne de la sortie). L'adresse de la maison n'est jamais publiée. `null` si la maison n'est pas renseignée.
 - `position` : présente seulement si le réglage le permet (D14) : `never` → toujours `null` ; `alert` → seulement après une alerte ou un SOS, jusqu'à la fin de la sortie ; `always` → pendant toute la sortie.
 - Le **retard** n'est pas publié : l'app du proche le calcule en comparant l'heure actuelle à `expected_return_ts`. Il est donc détecté même si le téléphone du sportif ne répond plus.
+- Ajouts **D31**, optionnels (un statut d'une ancienne version reste valide) :
+  - `weather` : dernière mesure du boîtier si elle a moins de 60 s, avec la tendance de la pression (`falling` sous −1 hPa/h, `rising` au-dessus de +1, `stable` entre les deux, `null` tant qu'elle n'est pas connue) ; `null` sinon ;
+  - `distance_km` (parcourue), `speed_kmh` (moyenne, `null` au début de la sortie), `device_online` (boîtier connecté) ;
+  - `position_granted` : `true` si le sportif a accepté une demande de position (T11) pour cette sortie ; la position est alors présente, quel que soit le réglage.
+- `name` : le prénom choisi par le sportif, sinon le nom de son compte (`mze` → `Mze`).
 
 ### T10 — `share/{code}/alert`
 
@@ -219,6 +231,25 @@ Hors sortie :
 
 - `type` : `storm` (alerte orage relayée), `sos` (appel à l'aide), `ok` (« Tout va bien », `level` vert).
 - `position` : selon le réglage (D14) ; en mode `alert`, elle est jointe automatiquement à toute alerte `storm` ou `sos`.
+
+### T11 — `share/{code}/request` (D31)
+
+```json
+{ "id": "r-1762438400", "ts": 1762438400, "from": "Marie", "kind": "position" }
+```
+
+- Publié par un **proche** qui ne voit pas la position. Seule écriture permise au compte `proche` (ACL).
+- `from` : prénom du proche (1 à 40 caractères), affiché tel quel au sportif.
+- L'app du sportif écoute `share/{son code}/request`. Elle répond seule `no_session` s'il n'y a pas de sortie, et `accepted` si une demande a déjà été acceptée ; elle **ignore** les demandes d'un proche refusé depuis moins de 10 min, et toute demande pendant qu'une autre attend sa réponse.
+
+### T12 — `share/{code}/answer` (D31)
+
+```json
+{ "request_id": "r-1762438400", "ts": 1762438410, "result": "accepted" }
+```
+
+- `result` : `accepted` (position visible jusqu'à la fin de la sortie), `refused`, `no_session` (pas de sortie en cours).
+- Publié par l'app du sportif ; le proche le relie à sa demande par `request_id`.
 
 ## 5. Scénarios
 
@@ -243,6 +274,14 @@ Hors sortie :
 3. Le sportif démarre une randonnée avec retour prévu à 18 h 30 : le proche voit « Randonnée depuis 12 min · vert · à 4,1 km de la maison ».
 4. À 18 h 55, la sortie n'est pas terminée : l'app du proche affiche « En retard de 25 min », même si le téléphone du sportif ne répond plus.
 5. Un orage est détecté : le proche reçoit l'alerte (T10) avec la position, jointe automatiquement en mode « en cas d'alerte ».
+
+### Un proche demande à voir la position (D31)
+
+1. Le sportif partage sa position « en cas d'alerte », et il n'y a pas d'alerte : le proche voit « Position partagée : en cas d'alerte » et le bouton « Demander à voir sa position ».
+2. Le proche appuie : son app publie la demande (T11) avec son prénom.
+3. Sur le téléphone du sportif, une fenêtre s'ouvre par-dessus l'écran en cours, avec une notification : « Marie demande à voir ta position ».
+4. Il accepte : la réponse (T12) part, et le statut suivant (T9) contient la position et `position_granted: true`. La carte s'affiche chez le proche.
+5. À la fin de la sortie, on revient au réglage habituel. Le sportif peut aussi arrêter avant, dans l'onglet Proches.
 
 ### Le boîtier perd la connexion
 

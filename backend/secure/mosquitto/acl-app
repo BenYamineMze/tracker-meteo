@@ -16,7 +16,10 @@ topic write devices/box-01/position
 # Il publie son partage, et peut aussi suivre des proches (suivi mutuel, D13).
 topic readwrite share/#
 
-# ── Proche : lecture seule de l'espace de partage ─────────────────────────────
-# Il ne voit aucune donnée brute de boîtier et ne peut rien publier.
+# ── Proche : lecture de l'espace de partage ───────────────────────────────────
+# Il ne voit aucune donnée brute de boîtier. Seule écriture permise (D31) : demander
+# à voir la position d'une personne qu'il suit (share/<code>/request). Il ne peut ni
+# modifier un statut, ni envoyer d'alerte, ni répondre à la place du sportif.
 user proche
 topic read share/#
+topic write share/+/request

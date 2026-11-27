@@ -19,7 +19,8 @@
 
 ### Reste à vérifier sur téléphone
 - [ ] Test sur téléphone avec le vrai GPS (dehors, quelques minutes de marche)
-- [ ] Test du suivi : téléphone (sportif) + navigateur ou tablette sur le même Wi-Fi (proche), dont le SOS par appui long
+- [x] Test du suivi : téléphone (sportif) + navigateur du Mac (proche), compte `proche` (D30)
+- [ ] Test du SOS par appui long, vu depuis l'écran du proche
 
 ### B. Historisation
 - [x] Choix de la base : InfluxDB + Grafana (D27)
