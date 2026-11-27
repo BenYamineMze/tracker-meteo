@@ -84,6 +84,14 @@ EXPO_PUBLIC_BROKER_URL=ws://192.168.1.20:9001
 
 L'adresse utilisée et l'état de la connexion sont visibles dans l'onglet Réglages.
 
+## Démarrer la démo
+
+```bash
+./scripts/start-demo.sh     # tous les services du Mac + état de santé
+```
+
+Voir le [mémo des commandes](docs/memo-commandes.md) pour le détail.
+
 ## Documentation
 
 - [**Explications : comprendre la chaîne et la sécurité**](docs/explications.md)

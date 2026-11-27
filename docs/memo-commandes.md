@@ -11,6 +11,20 @@ dépôt (`~/tracker-meteo`). Les explications détaillées sont dans les README 
 
 ## 1. Démarrer toute la chaîne (démo)
 
+**En une commande** (recommandé) :
+
+```bash
+./scripts/start-demo.sh            # démarre ce qui manque, puis affiche l'état de santé
+./scripts/start-demo.sh --export   # idem, en refaisant la version web (après un changement de l'app)
+./scripts/stop-demo.sh             # arrête les services Python ; --all arrête aussi les conteneurs
+```
+
+Le script vérifie le réseau, lance Docker si besoin, démarre les conteneurs et les services
+(sans jamais afficher de secret), puis contrôle chaque port, la connexion du boîtier et **le temps
+restant avant l'expiration de son certificat**. Journaux : `.run/logs/`.
+
+Le détail, si on veut tout faire à la main :
+
 Avant tout : le Mac et le boîtier sont sur le **partage de connexion de l'iPhone**, avec « Optimiser la
 compatibilité » activé (le boîtier ne capte que le 2,4 GHz). Adresse du Mac attendue : `172.20.10.2`.
 

@@ -1,1 +1,3 @@
 .DS_Store
+# Journaux des services de démo (scripts/start-demo.sh)
+.run/

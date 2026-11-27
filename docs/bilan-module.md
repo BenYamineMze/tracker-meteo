@@ -82,5 +82,5 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 | 4 | **Back-end cloud** : déployer, ou défendre l'auto-hébergement (RGPD) avec le prof | « back-end cloud » | ⚠️ |
 | 5 | **Batterie** : mesurer, puis ajuster le GPS ; boîtier sur batterie | « Usage batterie » | ⚠️ |
 | 6 | **Mise à jour du firmware** : limite assumée, ou OTA | « Mise à jour » | ⚠️ |
-| 7 | **Démo** : déroulé, pitch, vérifications avant de passer | « Présentation en démo live » | ❌ |
+| 7 | **Démo** : déroulé, pitch, vérifications avant de passer | « Présentation en démo live » | ⚠️ démarrage et vérifications en une commande (`scripts/start-demo.sh`) ; déroulé et pitch à écrire |
 | 8 | Sources des seuils ; tests SOS, GPS dehors | crédibilité | ⚠️ |
