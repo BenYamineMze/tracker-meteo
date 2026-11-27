@@ -5,7 +5,7 @@ que le projet fait, et liste ce qui reste. **À mettre à jour à chaque point t
 
 Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 
-*Dernière mise à jour : 27/11/2026 (tests et CI).*
+*Dernière mise à jour : 27/11/2026 (tests et CI, app installée, Play Store abandonné).*
 
 ---
 
@@ -76,7 +76,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 
 | # | Point | Pourquoi | État |
 |---|---|---|---|
-| 1 | **App installée sur l'iPhone** et **Android / Play Store** | livrable explicite | ✅ iPhone ; ⚠️ Play Store : AAB prêt, reste l'envoi (politique de confidentialité publique, serveur joignable) |
+| 1 | **App installée sur l'iPhone** | livrable explicite | ✅ iPhone (D33). Play Store **abandonné** (27/11) : l'AAB signé reste disponible (`make build-android`, artefact de la CI) comme preuve de déploiement Android |
 | 2 | **Natif et « killing »** : expliquer le comportement quand iOS tue l'app ; localisation en arrière-plan ; petit module Swift | lignes « Killing » et « Swift iOS » | ❌ |
 | 3 | **Tests automatisés** (détection d'orage, validation des messages, distances) | « Maintenable » | ✅ 54 tests + CI (D32) |
 | 4 | **Back-end cloud** : déployer, ou défendre l'auto-hébergement (RGPD) avec le prof | « back-end cloud » | ⚠️ |
