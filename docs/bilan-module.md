@@ -58,7 +58,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 | Attendu | État |
 |---|---|
 | Code source | ✅ dépôt GitHub privé, intégration continue (types, lint, tests, compilation du firmware) |
-| **Application déployée sur un device de test** | ⚠️ configuration prête (D33) : iPhone par Xcode (compte gratuit, 7 jours), Android en AAB pour le Play Store ; Expo Go gardé pour le développement. **Reste : installer Xcode, puis installer sur l'iPhone** |
+| **Application déployée sur un device de test** | ✅ **installée sur l'iPhone 15 Pro** (compte Apple gratuit, à réinstaller tous les 7 jours), connectée au broker sans Expo Go ; AAB Android signé, testé sur émulateur (D33). Expo Go gardé pour le développement |
 | Firmware IoT (ou simulateur) | ✅ les deux (`firmware/uno-r4`, `firmware/simulator`) |
 | Documentation technique | ✅ `architecture.md`, `decisions.md`, `explications.md`, `memo-commandes.md`, README ; synthèse finale à faire |
 | Dossier sécurité | ✅ `securite.md` : 19 risques, mesures, vérifications, RGPD, procédures, limites |
@@ -76,7 +76,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 
 | # | Point | Pourquoi | État |
 |---|---|---|---|
-| 1 | **App installée sur l'iPhone** et **Android / Play Store** | livrable explicite | ⚠️ configuration et AAB prêts (D33) ; reste Xcode, puis la fiche Play Store |
+| 1 | **App installée sur l'iPhone** et **Android / Play Store** | livrable explicite | ✅ iPhone ; ⚠️ Play Store : AAB prêt, reste l'envoi (politique de confidentialité publique, serveur joignable) |
 | 2 | **Natif et « killing »** : expliquer le comportement quand iOS tue l'app ; localisation en arrière-plan ; petit module Swift | lignes « Killing » et « Swift iOS » | ❌ |
 | 3 | **Tests automatisés** (détection d'orage, validation des messages, distances) | « Maintenable » | ✅ 54 tests + CI (D32) |
 | 4 | **Back-end cloud** : déployer, ou défendre l'auto-hébergement (RGPD) avec le prof | « back-end cloud » | ⚠️ |

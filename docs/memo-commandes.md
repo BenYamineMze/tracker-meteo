@@ -202,11 +202,13 @@ L'effacer ensuite (`history -c`) ou taper un espace avant la commande.
 Expo Go reste le mode de développement : `cd mobile && npx expo start`, comme avant.
 
 ```bash
-cd mobile && npm run install:ios          # iPhone branché en USB, Xcode installé (compte gratuit : 7 jours)
+APPLE_TEAM_ID=<ton équipe> npm run install:ios   # iPhone branché ET déverrouillé (compte gratuit : 7 jours)
 cd mobile && npm run build:android        # AAB signé pour le Play Store
 SERVER_HOST=192.168.1.20 npm run build:android   # si le Mac a une autre adresse
 ```
 
+- `APPLE_TEAM_ID` : identifiant de ta Personal Team (Xcode > Settings > Accounts, ou `defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier`)
+- Première installation sur un iPhone : **Réglages > Général > VPN et gestion de l'appareil > faire confiance**, puis autoriser l'accès au **réseau local** au premier lancement
 - AAB produit : `mobile/android/app/build/outputs/bundle/release/app-release.aab`
 - Clé d'envoi Android : `mobile/credentials/android/` (jamais versionnée, **à sauvegarder**)
 - Fiche et formulaires du Play Store : [`play-store.md`](play-store.md)
@@ -246,6 +248,9 @@ La CI (`.github/workflows/ci.yml`) tourne à chaque `git push`. Sur `main`, les 
 | Lien de suivi : « Connexion requise » | le navigateur n'a pas de compte | entrer le compte `proche` |
 | Lien de suivi : « certificat non reconnu » | l'appareil du proche ne connaît pas la CA du lab | approuver `ca.crt` sur cet appareil (profil iOS, ou trousseau macOS) |
 | Grafana vide | `historian.py` arrêté | le relancer (les données manquantes sont perdues) |
+| Plus rien ne se connecte après un arrêt de Docker | le conteneur du broker sécurisé s'est arrêté avec Docker | `docker start m2dfs-secured-v3`, puis relancer enrôlement, `historian.py`, `api.py` |
+| App installée (iPhone) « Déconnecté » sans message | accès au réseau local refusé | Réglages > Confidentialité et sécurité > Réseau local > Tracker Meteo |
+| `npm run install:ios` : « needs to be unlocked » | iPhone verrouillé | le déverrouiller (verrouillage automatique sur « Jamais » le temps de la compilation) |
 | Historique de l'app : « Serveur d'historique injoignable » | `api.py` arrêté, ou pare-feu du Mac | lancer `api.py` ; autoriser Python dans le pare-feu |
 | Une sortie manque dans l'historique | `historian.py` arrêté à la fin de la sortie | `historian.py rebuild` |
 

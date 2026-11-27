@@ -21,9 +21,18 @@ module.exports = ({ config }) => ({
     ...config.ios,
     bundleIdentifier: APP_ID,
     buildNumber: "1",
+    // Équipe Apple qui signe l'app (ta « Personal Team » gratuite). Lue dans l'environnement :
+    // elle dépend de ton compte Apple, elle n'a rien à faire dans le code partagé.
+    appleTeamId: process.env.APPLE_TEAM_ID,
     infoPlist: {
+      ...config.ios?.infoPlist,
       // Pas de chiffrement propre à l'app (on utilise TLS du système) : déclaration exigée par Apple.
       ITSAppUsesNonExemptEncryption: false,
+      // Depuis iOS 14, une app doit expliquer pourquoi elle accède au réseau local ; sans ce
+      // texte, iOS peut bloquer la connexion au broker du Mac (172.20.10.2) sans rien dire.
+      // Expo Go a déjà cette autorisation : c'est pourquoi tout marchait dans Expo Go.
+      NSLocalNetworkUsageDescription:
+        "Tracker Météo se connecte au serveur de ton boîtier sur le réseau local pour recevoir ses mesures et ses alertes.",
     },
   },
   android: {

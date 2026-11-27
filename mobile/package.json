@@ -54,7 +54,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:android": "expo prebuild --platform android --clean --no-install && cd android && ./gradlew bundleRelease",
-    "install:ios": "expo run:ios --device --configuration Release"
+    "install:ios": "./scripts/install-ios.sh"
   },
   "private": true
 }
