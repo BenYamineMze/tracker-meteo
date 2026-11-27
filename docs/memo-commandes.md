@@ -19,6 +19,8 @@ dépôt (`~/tracker-meteo`). Les explications détaillées sont dans les README 
 | `make start` | démarre ce qui manque, puis affiche l'état de santé |
 | `make start-web` | idem, en refaisant la version web (après un changement de l'app) |
 | `make status` | état de santé seulement (ne démarre rien) |
+| `make links` | liens web utiles avec leur état : Grafana, InfluxDB, page admin, API, **pages de suivi avec les vrais codes** |
+| `make open` | ouvre Grafana et les pages de suivi dans le navigateur |
 | `make stop` / `make stop-all` | arrête les services Python / et aussi les conteneurs |
 | `make logs` | suit les journaux des services |
 | `make test` | toutes les vérifications, comme la CI |

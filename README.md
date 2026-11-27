@@ -90,6 +90,8 @@ L'adresse utilisée et l'état de la connexion sont visibles dans l'onglet Régl
 make            # liste des commandes
 make start      # tous les services du Mac + état de santé
 make status     # état de santé seulement
+make links      # liens web (Grafana, page admin, suivi…)
+make open       # ouvre Grafana et le suivi dans le navigateur
 make stop       # arrêt des services
 ```
 

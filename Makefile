@@ -9,7 +9,7 @@ FQBN := arduino:renesas_uno:unor4wifi
 APPLE_TEAM_ID ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help start start-web status stop stop-all logs test test-app test-backend \
+.PHONY: help start start-web status links open stop stop-all logs test test-app test-backend \
         install-ios build-android firmware upload monitor
 
 help: ## Affiche cette aide
@@ -27,6 +27,12 @@ start-web: ## Comme start, en refaisant d'abord la version web (page de suivi)
 
 status: ## Affiche seulement l'état de santé (ne démarre rien)
 	@./scripts/start-demo.sh --status
+
+links: ## Affiche les liens web utiles (Grafana, page admin, suivi…) et leur état
+	@./scripts/links.sh
+
+open: ## Ouvre Grafana et les pages de suivi dans le navigateur
+	@./scripts/links.sh --open
 
 stop: ## Arrête les services Python (enrôlement, historique, API, page de suivi)
 	@./scripts/stop-demo.sh

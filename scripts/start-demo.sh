@@ -136,8 +136,6 @@ else
   ko "Boîtier box-01 non approuvé (page admin : http://$EXPECTED_IP:8444/admin)"
 fi
 
-title "Adresses"
-printf '  Grafana         http://localhost:3001\n'
-printf '  Page admin      http://%s:8444/admin   (jeton : cat backend/secure/enrollment_service/admin.token)\n' "$EXPECTED_IP"
-printf '  Lien de suivi   https://%s:8447/suivre/<code>\n' "$EXPECTED_IP"
-printf '  Journaux        %s\n\n' "$LOGS"
+# Liens web utiles (Grafana, page admin, pages de suivi avec les vrais codes…).
+"$ROOT/scripts/links.sh"
+printf '  Journaux des services : %s\n\n' "$LOGS"
