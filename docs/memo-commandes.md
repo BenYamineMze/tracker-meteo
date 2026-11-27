@@ -197,6 +197,22 @@ L'effacer ensuite (`history -c`) ou taper un espace avant la commande.
 
 ---
 
+## 8 bis. Tests et intégration continue (D32)
+
+```bash
+cd mobile && npm test                     # tests de l'app (Vitest)
+cd mobile && npm run typecheck && npm run lint
+cd backend/history && .venv/bin/pip install -r requirements-dev.txt   # la première fois
+cd backend/history && .venv/bin/python -m pytest -q tests            # tests du back-end
+gh run list --limit 5                     # derniers passages de la CI sur GitHub
+gh run view --web                         # ouvrir le dernier passage dans le navigateur
+```
+
+La CI (`.github/workflows/ci.yml`) tourne à chaque `git push`. Sur `main`, les artefacts
+(version web, binaire du firmware) se téléchargent depuis l'onglet **Actions** du dépôt.
+
+---
+
 ## 9. Dépannage rapide
 
 | Symptôme | Cause probable | Solution |

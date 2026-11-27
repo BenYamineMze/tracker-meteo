@@ -3,3 +3,4 @@
 # Environnement Python du service historian
 .venv/
 __pycache__/
+.pytest_cache/

@@ -47,6 +47,9 @@ TLS = HERE.parent / "secure" / "mosquitto" / "tls"
 def load_env(path: Path) -> None:
     """Lit le fichier .env (clé=valeur) sans dépendance supplémentaire."""
     if not path.exists():
+        # Sans .env, les variables peuvent venir de l'environnement (ex. intégration continue).
+        if "INFLUX_TOKEN" in os.environ:
+            return
         sys.exit(f"Fichier {path} introuvable : copier .env.example en .env et le remplir.")
     for line in path.read_text().splitlines():
         line = line.strip()

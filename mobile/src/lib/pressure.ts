@@ -18,25 +18,46 @@ export function seaLevelPressure(pressHpa: number, altM: number): number {
 
 /**
  * Demi-fenêtre de lissage de l'altitude, en secondes.
- * L'altitude GPS est imprécise (souvent ± 10 m, soit ± 1,2 hPa) : on fait la
- * moyenne des points pris dans la minute autour de la mesure pour limiter ce bruit.
+ * L'altitude GPS est imprécise (souvent ± 10 m, soit ± 1,2 hPa) : on lisse avec les
+ * points pris dans la minute autour de la mesure pour limiter ce bruit.
  */
 const ALTITUDE_SMOOTHING_S = 60;
 
 /**
- * Altitude au moment d'une mesure : moyenne des points GPS proches dans le
- * temps, sinon altitude du point le plus proche.
+ * Altitude au moment d'une mesure.
  *
- * On renvoie TOUJOURS une altitude dès qu'il existe au moins un point : il ne
- * faut pas mélanger dans une même série des pressions corrigées et des pressions
- * brutes, sinon le passage de l'une à l'autre créerait un faux saut de plusieurs hPa.
+ * Je trace la DROITE qui passe au plus près des points GPS proches dans le temps
+ * (régression linéaire), et je lis sa valeur au moment de la mesure. Une simple
+ * moyenne serait fausse pendant une montée : pour la dernière mesure, il n'existe
+ * pas encore de point « après », la moyenne ne prend que des points plus bas et
+ * l'altitude calculée est en retard. Ce retard créait une fausse baisse de pression,
+ * donc une fausse alerte orage en montée (bug trouvé par les tests, D32). La droite,
+ * elle, donne la bonne altitude même au bout de la série, tout en lissant le bruit.
+ *
+ * Sans point proche, je prends l'altitude du point le plus proche. On renvoie
+ * TOUJOURS une altitude dès qu'il existe au moins un point : il ne faut pas
+ * mélanger dans une même série des pressions corrigées et des pressions brutes,
+ * sinon le passage de l'une à l'autre créerait un faux saut de plusieurs hPa.
  */
 function altitudeAt(ts: number, positions: Position[]): number | null {
   const withAltitude = positions.filter((p): p is Position & { alt_m: number } => p.alt_m !== null);
   if (withAltitude.length === 0) return null;
 
   const near = withAltitude.filter((p) => Math.abs(p.ts - ts) <= ALTITUDE_SMOOTHING_S);
-  if (near.length > 0) return near.reduce((sum, p) => sum + p.alt_m, 0) / near.length;
+  if (near.length > 0) {
+    // Droite altitude = a + b × (temps − ts) ; sa valeur au moment de la mesure est a.
+    const meanT = near.reduce((sum, p) => sum + (p.ts - ts), 0) / near.length;
+    const meanAlt = near.reduce((sum, p) => sum + p.alt_m, 0) / near.length;
+    let num = 0;
+    let den = 0;
+    for (const p of near) {
+      num += (p.ts - ts - meanT) * (p.alt_m - meanAlt);
+      den += (p.ts - ts - meanT) ** 2;
+    }
+    // Un seul instant (den = 0) : pas de pente, la moyenne suffit.
+    const slope = den === 0 ? 0 : num / den;
+    return meanAlt - slope * meanT;
+  }
 
   let closest = withAltitude[0];
   for (const position of withAltitude) {

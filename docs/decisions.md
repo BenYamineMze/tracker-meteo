@@ -315,6 +315,16 @@ Il est mis à jour à chaque décision importante.
 - **Vérifié (27/11) :** demande envoyée depuis le Mac (compte `proche`), acceptée sur l'iPhone, carte affichée chez le proche.
 - **RGPD :** le consentement au partage de la position devient aussi possible **au cas par cas**, limité à une sortie. OpenStreetMap reçoit la zone affichée par la carte du navigateur, comme Plans sur l'iPhone.
 
+## D32 — Tests automatisés et intégration continue (GitHub Actions)
+*Date : 27/11/2026*
+
+- **Tests de l'app** (Vitest, `mobile/src/lib/__tests__`, 33 tests) : détection d'orage (seuils, tendance, 60 s minimum, correction d'altitude), distances et temps de retour, validation des messages reçus (T1, T9, T11, T12). `npm test`.
+- **Tests du back-end** (pytest, `backend/history/tests`, 21 tests) : conversion des messages en points InfluxDB (horodatage en secondes, `session_id` en field, positions dans leur bucket), distances, mots de passe au format Mosquitto, droits par compte, identifiants piégés refusés. `python -m pytest tests`.
+- **Bug trouvé par les tests :** la correction d'altitude lissait l'altitude GPS par une **moyenne** sur ±60 s. Pour les dernières mesures, il n'y a pas encore de point « après » : pendant une montée, l'altitude calculée était en retard, ce qui créait une **fausse baisse de pression**. Un randonneur montant à 300 m/h déclenchait une **fausse alerte orage** (−9 hPa/h après correction). Correction : régression linéaire locale (la droite qui passe au plus près des points proches, lue au bon instant). Après : 0 hPa/h pour toute montée régulière ; un GPS bruité (±10 m) ne donne pas d'alerte ; un vrai orage pendant une montée est toujours détecté. Ces cas sont maintenant des tests.
+- **CI** (`.github/workflows/ci.yml`) : à chaque envoi et pull request, trois jobs en parallèle : app (types, lint, tests), back-end (tests), firmware (compilation du firmware et des sketchs de test, versions des bibliothèques figées). Sur `main`, la version web de l'app et le binaire du firmware sont gardés 30 jours en artefacts.
+- **Secrets :** aucun dans la CI. Le firmware est compilé avec des secrets **factices** (`firmware/uno-r4/ci-secrets.sh`, qui n'écrase jamais les vrais) ; le binaire produit n'a donc ni Wi-Fi ni CA. Droits du workflow réduits à la lecture du code.
+- **CD :** pas de déploiement automatique (le back-end tourne sur le Mac, D27) ; les artefacts sont les livrables. Un déploiement de l'app (EAS) ou du back-end pourra s'ajouter ensuite.
+
 ---
 
 ## Questions ouvertes

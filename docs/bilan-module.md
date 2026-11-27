@@ -5,7 +5,7 @@ que le projet fait, et liste ce qui reste. **À mettre à jour à chaque point t
 
 Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 
-*Dernière mise à jour : 27/11/2026.*
+*Dernière mise à jour : 27/11/2026 (tests et CI).*
 
 ---
 
@@ -15,7 +15,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 |---|---|---|
 | **Portable** | ✅ | Une seule base de code React Native / Expo : iPhone et navigateur, testés en vrai. Android non testé. |
 | **Performant** | ⚠️ | Mesures en QoS 0 (rien ne bloque), historique moyenné côté serveur (150 points au plus par courbe), points GPS imprécis écartés. **Rien n'est mesuré** (temps de chargement, mémoire). |
-| **Maintenable** | ⚠️ | TypeScript strict, ESLint, contextes séparés, code commenté, 31 décisions documentées. **Pas de tests automatisés.** |
+| **Maintenable** | ✅ | TypeScript strict, ESLint, contextes séparés, code commenté, décisions documentées. **54 tests automatisés** (app et back-end) et **intégration continue** GitHub Actions à chaque envoi (D32). Les tests ont trouvé un vrai bug (fausse alerte orage en montée), corrigé. |
 | **Prod, QoS** | ✅ | QoS choisie par message (0 mesures, 1 alertes et commandes), `retained` pour les états, Last Will, comptes, TLS. |
 | **Usage batterie** | ⚠️ | GPS toutes les 10 s ou 10 m, seulement pendant une sortie. Mais haute précision demandée, consommation **non mesurée**, boîtier sur batterie **non testé**. |
 
@@ -57,7 +57,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 
 | Attendu | État |
 |---|---|
-| Code source | ✅ dépôt Git |
+| Code source | ✅ dépôt GitHub privé, intégration continue (types, lint, tests, compilation du firmware) |
 | **Application déployée sur un device de test** | ⚠️ tourne sur l'iPhone **dans Expo Go**, pas installée comme une vraie app |
 | Firmware IoT (ou simulateur) | ✅ les deux (`firmware/uno-r4`, `firmware/simulator`) |
 | Documentation technique | ✅ `architecture.md`, `decisions.md`, `explications.md`, `memo-commandes.md`, README ; synthèse finale à faire |
@@ -78,7 +78,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 |---|---|---|---|
 | 1 | **App installée sur l'iPhone** (build de développement ou EAS, au lieu d'Expo Go) | livrable explicite | ❌ |
 | 2 | **Natif et « killing »** : expliquer le comportement quand iOS tue l'app ; localisation en arrière-plan ; petit module Swift | lignes « Killing » et « Swift iOS » | ❌ |
-| 3 | **Tests automatisés** (détection d'orage, validation des messages, distances) | « Maintenable » | ❌ |
+| 3 | **Tests automatisés** (détection d'orage, validation des messages, distances) | « Maintenable » | ✅ 54 tests + CI (D32) |
 | 4 | **Back-end cloud** : déployer, ou défendre l'auto-hébergement (RGPD) avec le prof | « back-end cloud » | ⚠️ |
 | 5 | **Batterie** : mesurer, puis ajuster le GPS ; boîtier sur batterie | « Usage batterie » | ⚠️ |
 | 6 | **Mise à jour du firmware** : limite assumée, ou OTA | « Mise à jour » | ⚠️ |

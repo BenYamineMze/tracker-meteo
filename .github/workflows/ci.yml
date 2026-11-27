@@ -1,0 +1,108 @@
+# Intégration continue du Tracker Météo (D32).
+#
+# À chaque envoi (push) ou pull request, trois vérifications en parallèle :
+#   - app mobile : types, lint, tests unitaires ;
+#   - back-end   : tests du service d'historique et de l'API ;
+#   - firmware   : compilation pour l'Arduino UNO R4 WiFi.
+# Sur la branche main seulement, les livrables sont gardés 30 jours comme « artefacts »
+# téléchargeables : la version web de l'app et le binaire du firmware.
+#
+# Aucun secret n'est utilisé : pas de mot de passe, pas de certificat, pas de token.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # lancement à la main depuis l'onglet Actions
+
+# Un nouvel envoi annule la vérification précédente encore en cours sur la même branche.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Droits minimaux : la CI ne fait que lire le code.
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    name: App mobile (types, lint, tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Version web de l'app (main seulement)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: npx expo export --platform web --output-dir dist-web
+        env:
+          CI: 1
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: app-web
+          path: mobile/dist-web
+          retention-days: 30
+
+  backend:
+    name: Back-end (historique, API)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/history
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/history/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q tests
+
+  firmware:
+    name: Firmware (compilation UNO R4 WiFi)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      # Le cœur de la carte et les bibliothèques pèsent ~300 Mo : gardés en cache entre deux passages.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-renesas-1.6.0-libs-v1
+      - name: Cœur de la carte et bibliothèques (versions figées)
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:renesas_uno@1.6.0
+          arduino-cli lib install \
+            "ArduinoGraphics@1.1.5" "ArduinoMqttClient@0.1.8" "ArduinoJson@7.4.3" \
+            "Arduino_SecureElement@1.0.1" "DHT sensor library@1.4.6" "Adafruit Unified Sensor@1.1.15"
+      - name: Secrets factices (les vrais ne sont jamais versionnés)
+        run: firmware/uno-r4/ci-secrets.sh
+      - name: Compilation du firmware et des sketchs de test
+        run: |
+          arduino-cli compile --fqbn arduino:renesas_uno:unor4wifi --output-dir build firmware/uno-r4/tracker_box
+          for sketch in hello_matrix hello_leds hello_dht; do
+            arduino-cli compile --fqbn arduino:renesas_uno:unor4wifi "firmware/uno-r4/$sketch"
+          done
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: firmware-uno-r4
+          path: build/tracker_box.ino.bin
+          retention-days: 30
