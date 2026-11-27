@@ -349,6 +349,7 @@ Il est mis à jour à chaque décision importante.
 - **Constat :** le lien de suivi ouvrait la version web de l'app servie par le serveur de **développement** d'Expo (`npx expo start`, port 8081, HTTP). En passant à l'app installée, ce serveur n'était plus lancé : le lien ne marchait plus, et l'app installée ne pouvait même pas le fabriquer (elle n'a pas de serveur Expo).
 - **Choix :** la version web est **exportée** comme un site autonome (`web.output: "single"`, `npx expo export --platform web --output-dir dist-web`) et servie par un petit serveur **HTTPS** sur le Mac (`backend/web/serve_web.py`, port **8447**), avec le certificat du broker. Toute adresse inconnue (`/suivre/<code>`) renvoie la page de l'app, qui affiche le bon écran.
 - **Lien :** `https://<IP du Mac>:8447/suivre/<code>`, le même depuis Expo Go et depuis l'app installée (adresse prise au serveur Expo, sinon écrite dans l'app, D33).
+- **Vérifié (27/11) :** lien généré par l'app installée sur l'iPhone, ouvert dans le navigateur du Mac, suivi en direct avec le compte `proche`.
 - **Sécurité :** le lien est maintenant **chiffré** (limite L9 du dossier sécurité réduite) ; aucun fichier hors du site n'est accessible (tentative de lecture de `.env` vérifiée : refusée) ; en-têtes `nosniff` et `no-referrer` (le code de suivi n'est pas transmis à la carte OpenStreetMap). La page ne contient aucune donnée : elle se connecte ensuite au broker avec le compte du proche (D30).
 
 ---
