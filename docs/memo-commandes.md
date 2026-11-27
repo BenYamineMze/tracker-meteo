@@ -252,6 +252,8 @@ La CI (`.github/workflows/ci.yml`) tourne à chaque `git push`. Sur `main`, les 
 | Grafana vide | `historian.py` arrêté | le relancer (les données manquantes sont perdues) |
 | Plus rien ne se connecte après un arrêt de Docker | le conteneur du broker sécurisé s'est arrêté avec Docker | `docker start m2dfs-secured-v3`, puis relancer enrôlement, `historian.py`, `api.py` |
 | App installée (iPhone) « Déconnecté » sans message | accès au réseau local refusé | Réglages > Confidentialité et sécurité > Réseau local > Tracker Meteo |
+| App installée : la demande de position répond « pas de sortie » | aucune sortie en cours ; souvent la **position** n'est pas autorisée pour cette app (elle n'hérite pas des autorisations d'Expo Go) | Réglages > Confidentialité et sécurité > Service de localisation > Tracker Meteo > « Lorsque l'app est active », puis démarrer une sortie |
+| Le proche ne reçoit rien de l'app installée | l'app installée a **son propre code de suivi**, différent de celui d'Expo Go | renvoyer au proche le lien de l'onglet Proches de l'app installée |
 | `npm run install:ios` : « needs to be unlocked » | iPhone verrouillé | le déverrouiller (verrouillage automatique sur « Jamais » le temps de la compilation) |
 | Historique de l'app : « Serveur d'historique injoignable » | `api.py` arrêté, ou pare-feu du Mac | lancer `api.py` ; autoriser Python dans le pare-feu |
 | Une sortie manque dans l'historique | `historian.py` arrêté à la fin de la sortie | `historian.py rebuild` |
