@@ -197,6 +197,23 @@ L'effacer ensuite (`history -c`) ou taper un espace avant la commande.
 
 ---
 
+## 5 bis. App installée (D33)
+
+Expo Go reste le mode de développement : `cd mobile && npx expo start`, comme avant.
+
+```bash
+cd mobile && npm run install:ios          # iPhone branché en USB, Xcode installé (compte gratuit : 7 jours)
+cd mobile && npm run build:android        # AAB signé pour le Play Store
+SERVER_HOST=192.168.1.20 npm run build:android   # si le Mac a une autre adresse
+```
+
+- AAB produit : `mobile/android/app/build/outputs/bundle/release/app-release.aab`
+- Clé d'envoi Android : `mobile/credentials/android/` (jamais versionnée, **à sauvegarder**)
+- Fiche et formulaires du Play Store : [`play-store.md`](play-store.md)
+- À chaque envoi sur le Play Store : augmenter `versionCode` dans `mobile/app.config.js`
+
+---
+
 ## 8 bis. Tests et intégration continue (D32)
 
 ```bash

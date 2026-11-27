@@ -90,6 +90,7 @@ L'adresse utilisée et l'état de la connexion sont visibles dans l'onglet Régl
 - [**Mémo des commandes**](docs/memo-commandes.md)
 - [**Dossier sécurité et RGPD**](docs/securite.md)
 - [Bilan par rapport à la fiche du module](docs/bilan-module.md)
+- [Publication sur le Play Store](docs/play-store.md) · [Politique de confidentialité](docs/politique-confidentialite.md)
 - [Architecture et contrat MQTT](docs/architecture.md)
 - [Journal des décisions](docs/decisions.md)
 - [Plan de développement](docs/plan.md)

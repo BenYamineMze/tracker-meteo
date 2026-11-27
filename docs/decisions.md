@@ -325,6 +325,21 @@ Il est mis à jour à chaque décision importante.
 - **Secrets :** aucun dans la CI. Le firmware est compilé avec des secrets **factices** (`firmware/uno-r4/ci-secrets.sh`, qui n'écrase jamais les vrais) ; le binaire produit n'a donc ni Wi-Fi ni CA. Droits du workflow réduits à la lecture du code.
 - **CD :** pas de déploiement automatique (le back-end tourne sur le Mac, D27) ; les artefacts sont les livrables. Un déploiement de l'app (EAS) ou du back-end pourra s'ajouter ensuite.
 
+## D33 — App installée (iPhone, Android / Play Store) à côté d'Expo Go
+*Date : 27/11/2026*
+
+- **Deux façons de lancer l'app, qui cohabitent :** Expo Go pour le développement (**inchangé** : `npx expo start`), et une **app installée** construite sur le Mac. `app.config.js` complète `app.json` avec ce que seule l'app installée utilise : identifiant `fr.benyamine.trackermeteo` (définitif sur le Play Store), nom « Tracker Météo », versions, plugins natifs. Expo Go ignore ces réglages.
+- **Adresse du serveur :** Expo Go la trouve grâce au serveur Expo du Mac ; une app installée n'en a pas, l'adresse est donc écrite dans l'app (`extra.serverHost`, par défaut `172.20.10.2`, modifiable avec `SERVER_HOST=…` à la construction).
+- **iPhone, compte Apple gratuit** (« Personal Team ») : installation par câble depuis Xcode, app valable **7 jours**. Plugin `withoutPushEntitlement` : retire le droit « notifications push », refusé par un compte gratuit (l'app n'utilise que des notifications locales). Prérequis : Xcode installé.
+- **Android :** construction **sur le Mac** (Android SDK, rien d'envoyé à l'extérieur), fichier **AAB** pour le Play Store.
+  - Plugin `withLabCa` : depuis Android 7, une app ne fait pas confiance aux certificats installés par l'utilisateur ; le certificat **public** de la CA du lab est donc intégré à l'app (`certs/lab-ca.crt`) comme autorité de confiance, en plus de celles du système. Aucun trafic en clair.
+  - Plugin `withReleaseSigning` : signature avec la **clé d'envoi**, générée sur le Mac (mots de passe aléatoires), dans `mobile/credentials/` **non versionné** ; Google re-signe l'app (Play App Signing).
+  - **Permissions réduites** au strict nécessaire (position, internet, notifications, vibration) ; position en arrière-plan, micro, superposition et stockage **retirés**.
+  - **Cartes :** react-native-maps passe par Google Maps sur Android, qui exige une clé payante. Sur Android, la position partagée s'affiche avec **OpenStreetMap** (WebView) et la trace avec le **dessin SVG** de la version web. L'iPhone garde Plans.
+  - Plugin `withKeepRules` : l'optimiseur R8 renommait une classe de WorkManager (utilisé par le module de notifications) et l'app **plantait au démarrage** en release. Trouvé en testant l'APK release sur l'émulateur Android **avant tout envoi** ; règles de conservation ajoutées.
+- **Vérifié sur émulateur Android (Pixel 10 Pro) :** l'app release démarre, demande l'autorisation des notifications, affiche l'accueil, et utilise l'adresse écrite dans l'app (`wss://172.20.10.2:9443`). La connexion réelle reste à tester sur un téléphone, broker démarré.
+- **Play Store :** publication en **production** demandée. Documents préparés : `docs/politique-confidentialite.md`, `docs/play-store.md` (fiche, formulaire « Sécurité des données », justification des permissions). **Bloquants identifiés** : URL publique de la politique de confidentialité, serveur joignable par l'examinateur de Google (aujourd'hui sur le réseau local du Mac), test fermé souvent imposé aux nouveaux comptes. Conseil : test interne d'abord, puis promotion en production.
+
 ---
 
 ## Questions ouvertes

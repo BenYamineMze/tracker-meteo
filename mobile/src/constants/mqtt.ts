@@ -50,9 +50,14 @@ export function getBrokerUrl(): string {
     return `wss://${window.location.hostname}:${WSS_PORT}`;
   }
 
-  // « 192.168.1.20:8081 » → « 192.168.1.20 »
+  // Expo Go (développement) : « 192.168.1.20:8081 » → « 192.168.1.20 »
   const host = Constants.expoConfig?.hostUri?.split(":")[0];
   if (host) return `wss://${host}:${WSS_PORT}`;
+
+  // App installée (iPhone par Xcode, Android / Play Store) : pas de serveur Expo,
+  // l'adresse a été écrite dans l'app à la construction (app.config.js, D33).
+  const serverHost = Constants.expoConfig?.extra?.serverHost;
+  if (typeof serverHost === "string" && serverHost !== "") return `wss://${serverHost}:${WSS_PORT}`;
 
   return `wss://localhost:${WSS_PORT}`;
 }
