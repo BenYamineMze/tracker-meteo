@@ -41,7 +41,7 @@
 - [x] Accès WSS authentifié pour l'app mobile et les proches, ACL par rôle (D24)
 - [x] Test de l'app sur iPhone avec la CA du lab installée : connexion WSS avec le compte du sportif
 - [x] Authentification, ACL par rôle, TLS / mTLS (D22 à D24)
-- [ ] `docs/securite.md` : risques, mesures en place, RGPD (position, consentement, conservation)
+- [x] `docs/securite.md` : risques, mesures en place, vérifications, RGPD, procédures, limites
 - [ ] Sources pour les seuils de sécurité
 - [ ] Doc technique finale et préparation de la démo
 

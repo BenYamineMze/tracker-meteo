@@ -1,0 +1,304 @@
+# Dossier sécurité et RGPD
+
+Ce dossier décrit **ce qu'on protège**, **contre quoi**, **comment**, ce qui a été **vérifié**, et les
+**limites** assumées. Les explications pédagogiques (TLS, CSR, empreinte…) sont dans
+[`explications.md`](explications.md) ; les choix détaillés dans [`decisions.md`](decisions.md)
+(D22 à D29 pour la sécurité et l'historique).
+
+## Sommaire
+
+1. [Périmètre](#1-périmètre)
+2. [Inventaire des données](#2-inventaire-des-données)
+3. [Analyse des risques](#3-analyse-des-risques)
+4. [Mesures en place](#4-mesures-en-place)
+5. [Vérifications effectuées](#5-vérifications-effectuées)
+6. [RGPD](#6-rgpd)
+7. [Procédures](#7-procédures)
+8. [Limites et améliorations](#8-limites-et-améliorations)
+
+---
+
+## 1. Périmètre
+
+```mermaid
+flowchart LR
+    subgraph Terrain
+        B["Boîtier<br/>UNO R4 WiFi"]
+        P["iPhone du sportif"]
+        PR["Proche<br/>app ou navigateur"]
+    end
+    subgraph Mac["Mac (serveur du projet)"]
+        BR["Broker Mosquitto<br/>8884 mTLS · 9443 WSS"]
+        EN["Enrôlement<br/>8443 HTTPS · 8444 admin"]
+        H["historian.py"]
+        I[("InfluxDB")]
+        G["Grafana"]
+        API["api.py<br/>8445 HTTPS"]
+    end
+    B -- "mTLS" --> BR
+    B -- "HTTPS (CSR)" --> EN
+    P -- "WSS + compte" --> BR
+    PR -- "WSS + compte" --> BR
+    BR -- "mTLS, lecture seule" --> H --> I
+    I --> G
+    I --> API
+    P -- "HTTPS + compte" --> API
+```
+
+| Composant | Exposé sur | Rôle |
+|---|---|---|
+| Broker sécurisé | réseau local (8884, 9443) | distribue tous les messages, vérifie identité et droits |
+| Service d'enrôlement | réseau local (8443 HTTPS, 8444 page admin) | délivre les certificats des boîtiers après approbation humaine |
+| InfluxDB, Grafana | **le Mac seulement** (`127.0.0.1`) | stockage et tableaux de bord |
+| `historian.py` | aucun port (client du broker) | enregistre l'historique |
+| API Historique | réseau local (8445 HTTPS) | sert l'historique à l'app |
+
+Hors périmètre : le broker de **développement** (`backend/`, ports 1883 / 9001), volontairement sans
+sécurité, réservé aux tests sans matériel. Il n'est **jamais** utilisé pour la démo.
+
+---
+
+## 2. Inventaire des données
+
+| Donnée | Personnelle ? | Où | Qui y accède | Durée |
+|---|---|---|---|---|
+| Mesures météo (température, humidité, pression) | non | broker (direct), InfluxDB `meteo` | sportif ; administrateur (Grafana) | 30 jours |
+| Couleur des LEDs, alertes, commandes | indirectement (activité) | broker, InfluxDB `meteo` | sportif ; administrateur | 30 jours |
+| Début et fin de sortie (heure, activité, point de départ et d'arrivée) | **oui** | broker, InfluxDB `meteo` | sportif ; administrateur | 30 jours |
+| **Trace GPS** | **oui, sensible** (localisation) | broker, InfluxDB `positions` | sportif ; administrateur | **7 jours** |
+| Résumé de sortie (durée, distance, température, niveau) | oui | InfluxDB `meteo` | sportif (onglet Historique) | 30 jours |
+| Position de la **maison** | **oui, sensible** | **le téléphone seulement** | personne d'autre | jusqu'à effacement par l'utilisateur |
+| Partage avec les proches (prénom, statut, distance à la maison, position selon le réglage) | **oui** | broker uniquement (`share/…`) | les proches qui ont le code | **non enregistré** ; effacé au redémarrage du broker |
+| Compte de l'app (identifiant, mot de passe) | oui | trousseau du téléphone ; broker (**haché**) | l'utilisateur | jusqu'à suppression du compte |
+| Clés privées (CA, broker, boîtier, historian) | secret technique | Mac (`tls/private`), puce du boîtier | administrateur | durée du projet |
+
+La **maison n'est jamais publiée** : les proches ne voient que la distance et le temps estimé jusqu'à
+elle (D14, D16).
+
+---
+
+## 3. Analyse des risques
+
+Gravité : **impact** (que se passe-t-il ?) × **vraisemblance** (dans notre contexte : réseau local,
+démo en salle, données d'une personne).
+
+| # | Menace | Exemple | Impact | Parade | État |
+|---|---|---|---|---|---|
+| R1 | **Écoute** du réseau | lire la position ou un SOS sur le Wi-Fi de la salle | élevé (vie privée) | TLS partout : mTLS, WSS, HTTPS | ✅ |
+| R2 | **Usurpation d'un boîtier** | publier de fausses mesures au nom de `box-01` | élevé (fausses alertes ou alertes manquées) | mTLS, enrôlement avec **approbation humaine** de l'empreinte | ✅ |
+| R3 | **Faux serveur** | un faux service d'enrôlement récupère les demandes | moyen | CA **épinglée** dans le firmware ; vérification du nom du serveur | ✅ |
+| R4 | **Commande malveillante** | passer le boîtier au vert pendant un orage | **critique** (sécurité physique) | ACL ; une commande ne peut **jamais adoucir** le calcul du boîtier ; un orange ne remplace pas un rouge actif ; toute commande **expire** | ✅ |
+| R5 | **Débordement de rôle** | un proche pilote le boîtier ; un boîtier écrit pour un autre | élevé | ACL **tout interdit par défaut**, droits par identité | ✅ |
+| R6 | **Vol du boîtier** | utiliser son certificat ailleurs | moyen | certificat **court** (8 h, 48 h max) ; **révocation** immédiate par l'ACL | ✅ |
+| R7 | **Vol de la clé du boîtier** | lire la flash du module Wi-Fi | moyen | clé dans l'élément sécurisé **logiciel** ; certificat court + révocation | ⚠️ limite (L1) |
+| R8 | **Force brute** sur un mot de passe | essayer des milliers de mots de passe | moyen | mots de passe hachés (PBKDF2-SHA512) ; l'app cesse de réessayer ; l'API bloque après 5 échecs | ⚠️ partiel (L5) |
+| R9 | **Fuite du token de la base** | l'extraire de l'app et lire ou effacer toute la base | élevé | le token **ne quitte pas le serveur** ; l'app passe par une API en lecture seule | ✅ |
+| R10 | **Lecture de l'historique d'un autre** | demander la sortie d'un autre compte à l'API | élevé | mêmes droits que le broker ; réponse « introuvable », identique à une sortie inexistante | ✅ |
+| R11 | **Injection** dans les requêtes | un identifiant de sortie piégé | élevé | identifiants validés par expression régulière avant toute requête | ✅ |
+| R12 | **Message mal formé** | JSON invalide ou valeurs absurdes | moyen (plantage, fausse alerte) | validation à la réception (firmware, `validate.ts`, `historian.py`) ; message ignoré | ✅ |
+| R13 | **Rejeu** d'une vieille commande | rejouer « rouge » pour paniquer | faible | commandes non `retained`, identifiant unique (doublons ignorés), expiration | ✅ |
+| R14 | **Panne** du réseau ou du serveur | le sportif n'est plus prévenu | **critique** | le boîtier calcule sa couleur **seul** ; Last Will ; le retard est calculé **chez le proche** ; la base est à côté du flux direct | ✅ |
+| R15 | **Fuite de secrets** dans le dépôt Git | clé privée ou mot de passe publié | élevé | `.gitignore` sur tous les secrets ; `.env` ; vérification avant chaque commit | ✅ |
+| R16 | **Suivi abusif** par un proche | continuer à suivre après une séparation | moyen (vie privée) | le sportif **régénère son code** : l'ancien lien n'affiche plus rien | ✅ |
+| R17 | **Énumération des partages** | un compte « proche » s'abonne à `share/#` | moyen | code de partage aléatoire de 8 caractères | ⚠️ limite (L4) |
+
+---
+
+## 4. Mesures en place
+
+### 4.1 Transport : tout est chiffré
+
+| Lien | Protocole | Qui prouve son identité |
+|---|---|---|
+| Boîtier → broker | MQTT sur **TLS mutuel** (8884) | le broker **et** le boîtier (certificats) |
+| Boîtier → enrôlement | **HTTPS** (8443), CA épinglée | le service |
+| App → broker | MQTT sur **WebSocket TLS** (9443) | le broker (certificat) ; l'app (compte) |
+| App → API Historique | **HTTPS** (8445) | l'API (certificat) ; l'app (compte) |
+| historian → broker | **TLS mutuel** (8884), nom du broker vérifié | les deux |
+
+Une seule **autorité de certification** (CA) du projet signe tous les certificats. Le boîtier l'a dans
+son firmware (`ca_pin.h`) ; l'iPhone l'a comme profil de confiance.
+
+### 4.2 Identité
+
+- **Boîtiers : enrôlement par CSR** (lab du cours, D22, D23). La clé privée naît dans la puce et n'en sort
+  jamais. Un humain approuve la demande en comparant **l'empreinte** affichée par le boîtier (moniteur
+  série) avec celle de la page admin. Le nom du certificat est celui **approuvé**, pas celui demandé.
+- **Certificats courts** : 8 h par défaut, 48 h au plus. Au-delà, le boîtier refuse de se connecter et
+  demande une nouvelle approbation (vérifié le 27/11 : expiration dans la nuit, réapprobation le matin).
+- **Applications : comptes** (D24). Mot de passe **haché** côté broker (`mosquitto_passwd`,
+  PBKDF2-SHA512, fichier jamais versionné), rangé dans le **trousseau iOS** côté téléphone
+  (`expo-secure-store`), jamais dans le code.
+- **Services : identités dédiées.** `historian` a son propre certificat ; l'API réutilise les comptes du
+  broker (pas de second annuaire à tenir à jour).
+
+### 4.3 Autorisation : tout est interdit par défaut
+
+| Identité | Lit | Écrit |
+|---|---|---|
+| `box-01` | sa commande, ses seuils | ses mesures, son statut, sa couleur |
+| `mze` (sportif) | son boîtier ; `share/#` | commandes, seuils, alertes, sorties, positions **de son boîtier** ; `share/#` |
+| `proche` | `share/#` | **rien** |
+| `historian` | `devices/#` | **rien** |
+| API Historique | les résumés des boîtiers que le compte peut lire | **rien** |
+
+Les droits de l'API sont **lus dans le même fichier** que ceux du broker (`acl-app`) : un compte a
+exactement les mêmes droits partout.
+
+### 4.4 Sûreté de fonctionnement (la sécurité physique du sportif)
+
+- Le boîtier **calcule sa couleur lui-même** : sans réseau, il continue de prévenir.
+- Une commande de l'app peut **aggraver** la couleur, jamais l'**adoucir** ; une commande moins grave ne
+  remplace pas une commande plus grave encore active ; toute commande **expire** (D7, D25).
+- **Last Will** : si le boîtier disparaît, le broker annonce « hors ligne » à sa place.
+- Le **retard** est calculé chez le proche : il est détecté même si le téléphone du sportif est éteint.
+- L'historique est **à côté** du flux direct : sa panne n'empêche aucune alerte.
+
+### 4.5 Secrets
+
+| Secret | Où | Protection |
+|---|---|---|
+| Clé de la CA (`ca.key`) | `backend/secure/mosquitto/tls/private` | non versionnée ; à détruire après le projet |
+| Clés du broker et des services | `tls/private`, `tls/certs` | non versionnées |
+| Clé du boîtier | élément sécurisé logiciel du module Wi-Fi | ne sort pas de la puce par le réseau |
+| Jeton admin de l'enrôlement | `admin.token` (droits 600) | non versionné ; changé s'il a été exposé |
+| Mots de passe des comptes | `passwd` (haché) ; trousseau du téléphone | non versionné |
+| Token InfluxDB, comptes Grafana | `backend/history/.env` (droits 600) | non versionné ; jamais dans l'app |
+| Wi-Fi du boîtier | `secrets.h` | non versionné |
+
+### 4.6 Surface exposée minimale
+
+- InfluxDB et Grafana n'écoutent que sur `127.0.0.1` : invisibles depuis le Wi-Fi.
+- Le broker ne garde rien sur disque (`persistence false`) : les messages `retained` disparaissent à
+  son redémarrage.
+- L'API ne fait que de la **lecture** ; réponses `Cache-Control: no-store` ; mot de passe jamais
+  journalisé.
+
+---
+
+## 5. Vérifications effectuées
+
+| Test | Outil | Résultat |
+|---|---|---|
+| Un boîtier n'écrit que ses topics, ne s'impose pas ses seuils, n'écrit pas pour un autre | `scripts/acl_check.py` | ✅ conforme |
+| Mauvais mot de passe refusé ; le sportif ne pilote que son boîtier, ne publie pas à sa place ; le proche ne voit pas le boîtier et ne publie rien | `scripts/app_access_check.py` | ✅ conforme |
+| Sans la CA sur le téléphone, la connexion est refusée | iPhone | ✅ |
+| `historian` ne peut publier ni commande ni alerte | test dédié (D27) | ✅ refusé par le broker |
+| API : sans compte, mauvais mot de passe → 401 ; compte sans boîtier → 403 ; 5 échecs → 429 ; sortie d'un autre compte → 404 ; identifiant piégé → 404 | copie de l'API avec comptes temporaires (D28, D29) | ✅ |
+| Un orange ne remplace pas un rouge actif | firmware (D25) | ✅ |
+| Certificat expiré → plus de connexion, nouvelle approbation nécessaire | boîtier réel (27/11) | ✅ |
+| Démo complète : profil reçu, orage détecté, LED orange puis rouge, sortie terminée sur alerte | boîtier réel + iPhone | ✅ |
+
+---
+
+## 6. RGPD
+
+Le projet traite des données personnelles : **localisation**, **activité sportive**, **prénom**, et
+indirectement des **habitudes** (heures de sortie). La localisation est une donnée sensible au sens
+courant : elle révèle où vit et où se trouve une personne.
+
+### 6.1 Finalité et base légale
+
+- **Finalité :** la **sécurité du sportif** (prévenir d'un danger météo) et le **suivi par ses proches**.
+  Aucune autre utilisation (pas de publicité, pas de revente, pas de profilage).
+- **Base légale :** le **consentement** de l'utilisateur, exprimé par ses actions : il démarre une sortie,
+  il choisit de partager son code, il règle le partage de sa position. Il peut arrêter à tout moment.
+
+### 6.2 Minimisation (ne collecter que le nécessaire)
+
+| Principe | Application concrète |
+|---|---|
+| Pas de donnée inutile | pas de nom complet, pas d'adresse, pas de compte e-mail ; le « lieu » d'une sortie est son **heure de départ** |
+| Position seulement pendant une sortie | le GPS n'est suivi qu'entre le début et la fin d'une sortie ; points imprécis (> 30 m) écartés |
+| Maison locale | la maison reste **sur le téléphone** ; les proches ne voient qu'une distance |
+| Partage choisi | position partagée **jamais**, **en cas d'alerte** (par défaut) ou **toujours** : choix du sportif (D14) |
+| Proches non enregistrés | les messages `share/…` ne sont **pas stockés** dans l'historique |
+| Le chiffre, pas la trace | le résumé d'une sortie (distance, durée…) est gardé 30 jours, la trace GPS **7 jours** |
+
+### 6.3 Durées de conservation
+
+| Donnée | Durée | Mécanisme |
+|---|---|---|
+| Trace GPS | **7 jours** | bucket `positions` : effacement **automatique** par InfluxDB |
+| Mesures, sorties, alertes, résumés | **30 jours** | bucket `meteo` : effacement automatique |
+| Partage avec les proches | le temps de la session | non enregistré ; broker sans persistance |
+| Maison, réglages | tant que l'utilisateur les garde | sur le téléphone ; « Effacer » dans Réglages |
+
+### 6.4 Droits des personnes
+
+| Droit | Comment l'exercer |
+|---|---|
+| **Accès** | onglet Historique (sorties, détail, trace) ; export complet sur demande (requête Flux, § 7) |
+| **Rectification** | non pertinent pour des mesures automatiques ; le prénom de partage se change dans l'app |
+| **Effacement** | maison et réglages : dans l'app ; historique : suppression par l'administrateur (§ 7) ; sinon effacement automatique (7 et 30 jours) |
+| **Opposition, retrait du consentement** | ne plus démarrer de sortie ; régler le partage de position sur « jamais » ; régénérer le code de partage ; supprimer le compte |
+
+### 6.5 Sécurité et sous-traitants
+
+- La sécurité exigée par le RGPD est l'objet de ce dossier (sections 3 à 5).
+- **Aucun sous-traitant ni transfert hors UE** : tout est hébergé sur le Mac du projet. Seules les
+  cartes (Plans d'Apple sur l'iPhone) sont fournies par un service externe, qui reçoit la zone affichée
+  à l'écran, comme pour n'importe quelle carte.
+
+### 6.6 Information de l'utilisateur
+
+L'app explique au moment utile ce qui est partagé : réglage du partage de position (Proches), maison
+« gardée sur ce téléphone » (Réglages), mot de passe « rangé dans le stockage chiffré » (Réglages),
+trace « effacée au bout de 7 jours pour protéger ta vie privée » (détail d'une sortie).
+
+---
+
+## 7. Procédures
+
+**Révoquer un boîtier** (perdu, volé, ou certificat expiré) :
+
+```bash
+cd backend/secure/enrollment_service && ../.venv/bin/python enroll.py revoke box-01
+```
+
+Ses droits disparaissent immédiatement, même avec un certificat encore valable.
+
+**Changer un mot de passe** (compte compromis) : `cd backend/secure/mosquitto && ./add-app-user.sh mze`.
+**Retirer un compte** : supprimer sa ligne dans `passwd` et son bloc dans `acl-app`, puis
+`docker kill -s HUP m2dfs-secured-v3`.
+
+**Jeton admin exposé** : arrêter le service d'enrôlement, supprimer `admin.token`, relancer : un nouveau
+jeton est généré.
+
+**Téléphone perdu** : changer le mot de passe du compte (l'ancien, gardé dans le trousseau du téléphone
+perdu, ne sert plus) ; régénérer le code de partage depuis le nouveau téléphone.
+
+**Effacer l'historique d'un boîtier** (droit à l'effacement) :
+
+```bash
+cd backend/history && set -a && . ./.env && set +a
+for b in "$INFLUX_BUCKET_MAIN" "$INFLUX_BUCKET_POSITIONS"; do
+  docker exec tracker-influxdb influx delete --org "$INFLUX_ORG" --token "$INFLUX_TOKEN" --bucket "$b" \
+    --start 1970-01-01T00:00:00Z --stop 2100-01-01T00:00:00Z --predicate 'device="box-01"'
+done
+```
+
+**Fin du projet :**
+1. retirer le profil de la CA du lab de l'iPhone (Réglages > Général > VPN et gestion de l'appareil) ;
+2. détruire `ca.key` et les autres clés privées ;
+3. supprimer les volumes InfluxDB et Grafana : `cd backend/history && docker compose down -v`.
+
+---
+
+## 8. Limites et améliorations
+
+| # | Limite | Risque | Amélioration |
+|---|---|---|---|
+| L1 | Clé du boîtier stockée **en clair** dans la flash du module Wi-Fi (élément sécurisé logiciel) | un accès physique ou un firmware modifié peut la lire | puce sécurisée matérielle (ex. ATECC608) |
+| L2 | Page admin de l'enrôlement en **HTTP** sur le réseau local | le jeton admin circule en clair | HTTPS sur la page admin, ou accès limité au Mac |
+| L3 | CA du lab installée sur le téléphone | elle pourrait signer un certificat pour n'importe quel site | la retirer après le projet ; en production, certificat reconnu publiquement |
+| L4 | Un compte « proche » peut s'abonner à **tous** les partages (`share/#`) | il pourrait lire les partages dont il n'a pas le code | droits par utilisateur (plugin de sécurité dynamique de Mosquitto), ou un broker par famille |
+| L5 | Pas de blocage après plusieurs mauvais mots de passe **sur le broker** (seulement sur l'API) | force brute possible sur le port 9443 | plugin d'authentification avec limitation, ou pare-feu |
+| L6 | Certificat de boîtier **sans renouvellement automatique** | réapprobation manuelle toutes les 8 h (48 h max) | renouvellement automatique tant que le boîtier n'est pas révoqué |
+| L7 | Token InfluxDB **administrateur** utilisé par `historian.py`, l'API et Grafana | une fuite du `.env` donne tous les droits sur la base | un token par service : écriture seule (historian), lecture seule (API, Grafana) |
+| L8 | Version navigateur : le compte est gardé dans le stockage local du navigateur | moins protégé que le trousseau | version web réservée à la démo ; session à durée limitée |
+| L9 | Le lien de suivi des proches pointe vers le serveur de développement d'Expo (HTTP) | lien non chiffré, valable seulement sur le réseau local | version web publiée en HTTPS |
+| L10 | Comptes créés à la main par l'administrateur | ne passe pas à l'échelle | inscription dans l'app, avec vérification |
+
+Ces limites sont **connues et acceptées** dans le cadre d'un projet de démonstration sur réseau local.
+Aucune ne remet en cause la sécurité du sportif (R4, R14) : le boîtier prévient toujours, même seul.

@@ -4,6 +4,9 @@ Ce document reprend **toute la chaîne** du projet, du capteur jusqu'au téléph
 la **sécurité** reprise du lab du cours (`lab-secured-v3`). Il est fait pour **comprendre** et pour
 **préparer l'oral** : chaque partie se termine par les phrases à savoir dire.
 
+> Le dossier de référence (risques, RGPD, procédures) est [`securite.md`](securite.md) ; ce document-ci
+> explique les notions pour les comprendre et les présenter.
+>
 > Les schémas sont écrits en Mermaid. Ils s'affichent sur GitHub et dans l'aperçu Markdown de
 > VS Code (extension « Markdown Preview Mermaid Support »). Les décisions citées (D1…D24) sont
 > détaillées dans [`decisions.md`](decisions.md), le contrat MQTT dans [`architecture.md`](architecture.md).
