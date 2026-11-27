@@ -25,6 +25,7 @@ ipconfig getifaddr en0                       # doit afficher 172.20.10.2
 | 3 | Historique (InfluxDB + Grafana) | `cd backend/history && docker compose up -d` |
 | 4 | Service d'historique | `cd backend/history && .venv/bin/python historian.py` |
 | 4 bis | API de l'onglet Historique | `cd backend/history && .venv/bin/python api.py` |
+| 4 ter | Page du lien de suivi (HTTPS 8447) | `python3 backend/web/serve_web.py` (après `cd mobile && npx expo export --platform web --output-dir dist-web`) |
 | 5 | App mobile | `cd mobile && npx expo start` |
 | 6 | Boîtier | brancher la carte en USB (il se connecte seul en 20 à 40 s) |
 | 7 | Moniteur série (optionnel) | `arduino-cli monitor -p /dev/cu.usbmodemE83DC1ECC3B02 -c baudrate=115200` |
@@ -245,6 +246,7 @@ La CI (`.github/workflows/ci.yml`) tourne à chaque `git push`. Sur `main`, les 
 | LED rouge alors que tout est calme | commande de l'app encore active (30 min) | touche `c`, ou attendre, ou RESET |
 | `! DHT11 : lecture impossible` | câblage du capteur | vérifier `+` 5V / `out` D2 / `−` GND, puis `r` |
 | L'app affiche « Déconnecté » | broker arrêté, compte absent, ou CA non approuvée sur l'iPhone | `docker ps`, Réglages > Compte, profil de la CA |
+| Le lien de suivi ne s'ouvre pas | `serve_web.py` arrêté, ou version web pas exportée | `cd mobile && npx expo export --platform web --output-dir dist-web`, puis `python3 backend/web/serve_web.py` |
 | Lien de suivi : « Connexion requise » | le navigateur n'a pas de compte | entrer le compte `proche` |
 | Lien de suivi : « certificat non reconnu » | l'appareil du proche ne connaît pas la CA du lab | approuver `ca.crt` sur cet appareil (profil iOS, ou trousseau macOS) |
 | Grafana vide | `historian.py` arrêté | le relancer (les données manquantes sont perdues) |

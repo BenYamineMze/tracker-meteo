@@ -38,17 +38,25 @@ export function formatShareCode(code: string): string {
   return `${code.slice(0, 4)}-${code.slice(4)}`;
 }
 
+/** Port du serveur HTTPS de la page de suivi sur le Mac (backend/web/serve_web.py, D34). */
+const FOLLOW_PAGE_PORT = 8447;
+
 /**
- * Lien de suivi à envoyer aux proches. Il ouvre la version web de l'app
- * (servie par le Mac en développement) sur l'« écran à la maison ».
- * Fonctionne pour un appareil sur le même Wi-Fi ; depuis l'extérieur, il
- * faudrait héberger l'app et le broker en ligne (évolution, voir D18).
+ * Lien de suivi à envoyer aux proches. Il ouvre la page de suivi (version web de
+ * l'app), servie en HTTPS par le Mac (D34) : il marche que l'app soit lancée dans
+ * Expo Go ou installée, et même quand le serveur de développement d'Expo est arrêté.
+ * Fonctionne pour un appareil sur le même réseau ; depuis l'extérieur, il faudrait
+ * héberger la page et le broker en ligne (évolution, voir D18).
  */
 export function followLink(code: string): string | null {
+  // Page déjà ouverte dans un navigateur : même adresse que la page actuelle.
   if (Platform.OS === "web" && typeof window !== "undefined") {
     return `${window.location.origin}/suivre/${code}`;
   }
-  // Sur le téléphone : l'adresse du serveur de développement, ex. « 192.168.1.20:8081 ».
-  const host = Constants.expoConfig?.hostUri;
-  return host ? `http://${host}/suivre/${code}` : null;
+  // Expo Go : l'adresse du Mac vient du serveur Expo (« 192.168.1.20:8081 » → « 192.168.1.20 ») ;
+  // app installée : elle est écrite dans l'app (app.config.js, D33).
+  const fromExpo = Constants.expoConfig?.hostUri?.split(":")[0];
+  const fromBuild = Constants.expoConfig?.extra?.serverHost;
+  const host = fromExpo ?? (typeof fromBuild === "string" && fromBuild !== "" ? fromBuild : null);
+  return host ? `https://${host}:${FOLLOW_PAGE_PORT}/suivre/${code}` : null;
 }

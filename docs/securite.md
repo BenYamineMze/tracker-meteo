@@ -301,7 +301,7 @@ done
 | L6 | Certificat de boîtier **sans renouvellement automatique** | réapprobation manuelle toutes les 8 h (48 h max) | renouvellement automatique tant que le boîtier n'est pas révoqué |
 | L7 | Token InfluxDB **administrateur** utilisé par `historian.py`, l'API et Grafana | une fuite du `.env` donne tous les droits sur la base | un token par service : écriture seule (historian), lecture seule (API, Grafana) |
 | L8 | Version navigateur : le compte est gardé dans le stockage local du navigateur | moins protégé que le trousseau | version web réservée à la démo ; session à durée limitée |
-| L9 | Le lien de suivi des proches pointe vers le serveur de développement d'Expo (HTTP), et l'appareil du proche doit approuver la CA du lab (D30) | lien non chiffré, valable seulement sur le réseau local ; installation de la CA chez le proche | version web publiée en HTTPS, broker avec un certificat reconnu publiquement |
+| L9 | La page de suivi est servie en HTTPS par le Mac (D34), mais l'appareil du proche doit approuver la CA du lab (D30) | lien valable seulement sur le réseau local ; installation de la CA chez le proche | page et broker en ligne, avec un certificat reconnu publiquement |
 | L10 | Comptes créés à la main par l'administrateur | ne passe pas à l'échelle | inscription dans l'app, avec vérification |
 
 Ces limites sont **connues et acceptées** dans le cadre d'un projet de démonstration sur réseau local.

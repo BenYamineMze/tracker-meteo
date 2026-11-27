@@ -47,3 +47,4 @@ example
 /android
 credentials/
 build-ios/
+dist-web/
