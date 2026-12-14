@@ -50,7 +50,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 | Lire en temps réel les données d'un capteur via MQTT | ✅ |
 | Les afficher | ✅ accueil, sortie, historique, détail d'une sortie, Grafana |
 | Alerter en cas de seuil dépassé | ✅ seuils par activité, orage par tendance de pression, LED orange puis rouge, notification, relais aux proches |
-| Synchroniser avec un back-end **cloud** | ✅ broker, InfluxDB, API et Grafana **en ligne sur le VPS de l'école**, certificat public (D35) ; reste à y basculer le boîtier et l'iPhone |
+| Synchroniser avec un back-end **cloud** | ✅ broker, InfluxDB, API et Grafana **en ligne sur le VPS de l'école**, certificat public (D35) ; iPhone connecté, reste à y basculer le boîtier |
 | Démo live et discussion des choix | ⚠️ éléments prêts, **déroulé à écrire** |
 
 ## Livrable
@@ -79,7 +79,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 | 1 | **App installée sur l'iPhone** | livrable explicite | ✅ iPhone (D33). Play Store **abandonné** (27/11) : l'AAB signé reste disponible (`make build-android`, artefact de la CI) comme preuve de déploiement Android |
 | 2 | **Natif et « killing »** : expliquer le comportement quand iOS tue l'app ; localisation en arrière-plan ; petit module Swift | lignes « Killing » et « Swift iOS » | ❌ |
 | 3 | **Tests automatisés** (détection d'orage, validation des messages, distances) | « Maintenable » | ✅ 54 tests + CI (D32) |
-| 4 | **Back-end cloud** | « back-end cloud » | ✅ déployé (D35) ; bascule du boîtier et de l'iPhone à faire |
+| 4 | **Back-end cloud** | « back-end cloud » | ✅ déployé (D35) ; iPhone connecté, bascule du boîtier à faire |
 | 5 | **Batterie** : mesurer, puis ajuster le GPS ; boîtier sur batterie | « Usage batterie » | ⚠️ |
 | 6 | **Mise à jour du firmware** : limite assumée, ou OTA | « Mise à jour » | ⚠️ |
 | 7 | **Démo** : déroulé, pitch, vérifications avant de passer | « Présentation en démo live » | ⚠️ démarrage et vérifications en une commande (`scripts/start-demo.sh`) ; déroulé et pitch à écrire |

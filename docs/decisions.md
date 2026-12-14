@@ -365,6 +365,7 @@ Il est mis à jour à chaque décision importante.
 - **Corrigé avant la mise en ligne :** une connexion muette bloquait tout le service d'enrôlement ; le nom `historian` pouvait être demandé par un boîtier ; l'API voyait tous les clients avec l'adresse du proxy ; le jeton admin partait dans les journaux. Le service d'enrôlement n'a pas accès à Docker : c'est le broker qui surveille ses droits et se recharge.
 - **App :** un nom de domaine désigne le VPS (port 443), une adresse IP désigne le Mac (un port par service) : `mobile/src/lib/server.ts`.
 - **Vérifié depuis l'extérieur**, avec des comptes et un boîtier temporaires : ports privés fermés, certificat public, mauvais mot de passe refusé, droits de `mze` et `proche`, boîtier refusé sans certificat, enrôlement, mesure reçue par l'app et enregistrée dans InfluxDB, jeton de lecture qui ne peut pas écrire, retour complet après redémarrage du VPS.
+- **Vérifié sur iPhone :** app réinstallée, réglée sur le VPS, connectée au broker avec le compte `mze`. **Reste :** basculer le boîtier (`make upload`, puis approbation de l'empreinte).
 - **Limite :** certains réseaux (écoles, entreprises) bloquent 8443 et 8884. L'app et la page de suivi (443) n'ont pas ce problème ; le boîtier doit passer par le partage de connexion du téléphone.
 
 ---
