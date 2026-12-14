@@ -84,7 +84,7 @@ const HISTORY_S = 60 * 60;
  */
 /** Message affiché quand le broker ne répond pas, ou que son certificat est refusé. */
 const UNREACHABLE =
-  "Broker injoignable, ou certificat non reconnu : la CA du lab doit être approuvée sur cet appareil.";
+  "Serveur injoignable. Vérifie ta connexion Internet. Avec le serveur du Mac, la CA du lab doit aussi être approuvée sur cet appareil.";
 
 export function MqttProvider({ children }: { children: ReactNode }) {
   const [brokerUrl] = useState(getBrokerUrl);

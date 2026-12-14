@@ -11,7 +11,7 @@ fi
 
 openssl req -x509 -newkey rsa:2048 -days 365 -nodes \
   -keyout "$BASE/private/ca.key" -out "$BASE/certs/ca.crt" \
-  -subj "/CN=m2dfs-secured-v3-lab-ca" \
+  -subj "/CN=${CA_NAME:-m2dfs-secured-v3-lab-ca}" \
   -addext basicConstraints=critical,CA:TRUE \
   -addext keyUsage=critical,keyCertSign,cRLSign \
   -addext subjectKeyIdentifier=hash

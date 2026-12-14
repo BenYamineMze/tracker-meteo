@@ -1,7 +1,9 @@
 /** Outils du partage avec les proches : code, lien de suivi, lien de carte. */
-import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
 import { Platform } from "react-native";
+
+import { getServerHost } from "@/constants/mqtt";
+import { serverUrls } from "@/lib/server";
 
 /**
  * Alphabet du code de partage : sans les caractères qui se confondent à
@@ -38,25 +40,15 @@ export function formatShareCode(code: string): string {
   return `${code.slice(0, 4)}-${code.slice(4)}`;
 }
 
-/** Port du serveur HTTPS de la page de suivi sur le Mac (backend/web/serve_web.py, D34). */
-const FOLLOW_PAGE_PORT = 8447;
-
 /**
- * Lien de suivi à envoyer aux proches. Il ouvre la page de suivi (version web de
- * l'app), servie en HTTPS par le Mac (D34) : il marche que l'app soit lancée dans
- * Expo Go ou installée, et même quand le serveur de développement d'Expo est arrêté.
- * Fonctionne pour un appareil sur le même réseau ; depuis l'extérieur, il faudrait
- * héberger la page et le broker en ligne (évolution, voir D18).
+ * Lien de suivi à envoyer aux proches : la page de suivi (version web de l'app), servie
+ * en HTTPS par le même serveur que le broker. Avec le VPS (D35), il marche depuis
+ * n'importe quel réseau ; avec le Mac (D34), seulement sur le réseau local.
  */
-export function followLink(code: string): string | null {
+export function followLink(code: string): string {
   // Page déjà ouverte dans un navigateur : même adresse que la page actuelle.
   if (Platform.OS === "web" && typeof window !== "undefined") {
     return `${window.location.origin}/suivre/${code}`;
   }
-  // Expo Go : l'adresse du Mac vient du serveur Expo (« 192.168.1.20:8081 » → « 192.168.1.20 ») ;
-  // app installée : elle est écrite dans l'app (app.config.js, D33).
-  const fromExpo = Constants.expoConfig?.hostUri?.split(":")[0];
-  const fromBuild = Constants.expoConfig?.extra?.serverHost;
-  const host = fromExpo ?? (typeof fromBuild === "string" && fromBuild !== "" ? fromBuild : null);
-  return host ? `https://${host}:${FOLLOW_PAGE_PORT}/suivre/${code}` : null;
+  return `${serverUrls(getServerHost()).follow}/suivre/${code}`;
 }

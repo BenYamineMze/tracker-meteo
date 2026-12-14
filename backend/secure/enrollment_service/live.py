@@ -73,7 +73,7 @@ class SystemBus:
                 client.on_message = self._on_message
                 client.on_publish = self._on_publish
                 client.on_disconnect = self._on_disconnect
-                client.connect("127.0.0.1", enroll.MQTT_PORT, 30)
+                client.connect(enroll.BROKER_LOCAL, enroll.MQTT_PORT, 30)
                 client.loop_start()
                 for _ in range(50):
                     if client.is_connected():

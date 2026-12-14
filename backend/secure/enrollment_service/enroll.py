@@ -47,9 +47,11 @@ ENROLL_KEY = PRIVATE / "enroll.key"
 APP_CERT = PRIVATE / "app.crt"
 APP_KEY = PRIVATE / "app.key"
 ACL_FILE = LAB_ROOT / "mosquitto" / "acl"
-STATE_FILE = Path(__file__).resolve().parent / "state_store.json"
-LOCK_FILE = Path(__file__).resolve().parent / "state_store.lock"
-TOKEN_FILE = Path(__file__).resolve().parent / "admin.token"
+# [Tracker Météo] M2DFS_STATE_DIR : dossier de l'état (VPS, D35). Par défaut, à côté du script.
+STATE_DIR = Path(os.environ.get("M2DFS_STATE_DIR", Path(__file__).resolve().parent))
+STATE_FILE = STATE_DIR / "state_store.json"
+LOCK_FILE = STATE_DIR / "state_store.lock"
+TOKEN_FILE = STATE_DIR / "admin.token"
 CA_PIN = LAB_ROOT / "wokwi" / "ca_pin.h"
 
 # 8884 sur l'hôte : le conteneur v2 écoute déjà sur 8883.
@@ -61,12 +63,22 @@ MQTT_PORT = 8884
 ENROLL_PORT = 8443
 ADMIN_PORT = 8444
 CONTAINER = "m2dfs-secured-v3"
+# [Tracker Météo] Sur le VPS (D35), ce service tourne dans son propre conteneur :
+#   - le broker n'est plus sur 127.0.0.1 mais sur le réseau Docker (« mosquitto ») ;
+#   - il ne pilote PAS Docker (ce serait lui donner tous les droits sur la machine) :
+#     le broker surveille lui-même son fichier ACL et se recharge (M2DFS_RELOAD=watch) ;
+#   - seuls les noms de boîtiers prévus sont acceptés : un inconnu sur Internet ne peut
+#     pas remplir la file d'attente de demandes.
+BROKER_LOCAL = os.environ.get("M2DFS_BROKER_LOCAL", "127.0.0.1")
+RELOAD_WATCH = os.environ.get("M2DFS_RELOAD", "") == "watch"
+ALLOWED_NAMES = {n.strip() for n in os.environ.get("M2DFS_ALLOWED_NAMES", "").split(",") if n.strip()}
 
 CERT_HOURS_DEFAULT = 8
 CERT_HOURS_MAX = 48
 PENDING_MINUTES = 30
 NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
-RESERVED_NAMES = {"app", "admin"}
+# [Tracker Météo] historian : identité du service d'historique, aucun boîtier ne doit la prendre.
+RESERVED_NAMES = {"app", "admin", "historian"}
 
 
 def now() -> datetime:
@@ -114,6 +126,8 @@ def validate_name(name: str) -> str | None:
         return "nom invalide : une lettre minuscule, puis lettres, chiffres ou tirets (32 caractères au plus)"
     if name in RESERVED_NAMES:
         return "nom réservé"
+    if ALLOWED_NAMES and name not in ALLOWED_NAMES:
+        return "boîtier inconnu de ce serveur"
     return None
 
 
@@ -365,7 +379,7 @@ def wait_mqtt_tls(timeout: float = 20.0) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            with socket.create_connection(("127.0.0.1", MQTT_PORT), 1) as sock:
+            with socket.create_connection((BROKER_LOCAL, MQTT_PORT), 1) as sock:
                 with context.wrap_socket(sock, server_hostname="localhost"):
                     return True
         except OSError:
@@ -401,6 +415,12 @@ def reload_broker() -> tuple[bool, str]:
     Si le port 8884 ne répond plus après le SIGHUP, on enchaîne
     systématiquement sur docker restart — que State.Running soit vrai ou faux.
     """
+    if RELOAD_WATCH:
+        # Le broker relit son ACL tout seul dans les 2 s (deploy/mosquitto/run.sh).
+        time.sleep(3)
+        if wait_mqtt_tls(timeout=10.0):
+            return True, ""
+        return False, "le broker ne répond pas après la mise à jour de l'ACL"
     # Délai pour laisser le partage de fichiers propager l'écriture de l'ACL.
     time.sleep(0.3)
     result = subprocess.run(

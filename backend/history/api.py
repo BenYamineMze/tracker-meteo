@@ -53,6 +53,10 @@ PASSWD_FILE = MOSQUITTO / "passwd"
 ACL_APP_FILE = MOSQUITTO / "acl-app"
 API_BIND = os.environ.get("API_BIND", "0.0.0.0")
 API_PORT = int(os.environ.get("API_PORT", "8445"))
+# Sur le VPS (D35), Caddy s'occupe du HTTPS devant l'API, sur un réseau Docker privé.
+# L'API répond alors en HTTP, et l'adresse du vrai client est dans X-Forwarded-For.
+# À n'activer QUE derrière ce proxy : sinon, n'importe qui pourrait mentir sur son adresse.
+BEHIND_PROXY = os.environ.get("API_BEHIND_PROXY", "") == "1"
 TIMEZONE = ZoneInfo("Europe/Paris")
 
 # Les résumés sont gardés 30 jours : inutile de chercher plus loin.
@@ -241,6 +245,7 @@ def session_detail(query_api, devices: set, session_id: str):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "TrackerHistory/1.0"
+    timeout = 20  # un client muet ne garde pas un fil occupé
 
     def send_json(self, status: int, body) -> None:
         data = json.dumps(body, ensure_ascii=False).encode()
@@ -263,9 +268,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Max-Age", "600")
         self.end_headers()
 
+    def client_ip(self) -> str:
+        """Adresse du client. Derrière Caddy, la dernière de X-Forwarded-For (celle qu'il a vue)."""
+        forwarded = self.headers.get("X-Forwarded-For", "") if BEHIND_PROXY else ""
+        return forwarded.split(",")[-1].strip() or self.client_address[0]
+
     def authenticate(self):
         """Renvoie le nom du compte, ou None (et la réponse d'erreur est déjà envoyée)."""
-        address = self.client_address[0]
+        address = self.client_ip()
         if too_many_failures(address):
             self.send_json(429, {"error": "Trop d'essais. Réessaie dans quelques minutes."})
             return None
@@ -349,10 +359,11 @@ def main() -> None:
     server.query_api = influx.query_api()
 
     # HTTPS avec le certificat du broker : même CA, mêmes noms (IP du Mac, localhost).
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.minimum_version = ssl.TLSVersion.TLSv1_2
-    context.load_cert_chain(TLS / "certs" / "server.crt", TLS / "certs" / "server.key")
-    server.socket = context.wrap_socket(server.socket, server_side=True)
+    if not BEHIND_PROXY:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(TLS / "certs" / "server.crt", TLS / "certs" / "server.key")
+        server.socket = context.wrap_socket(server.socket, server_side=True)
 
     log.info("API Historique : https://%s:%d/v1/sessions", API_BIND, API_PORT)
     try:

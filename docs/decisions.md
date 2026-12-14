@@ -353,6 +353,20 @@ Il est mis à jour à chaque décision importante.
 - **Vérifié (27/11) :** lien généré par l'app installée sur l'iPhone, ouvert dans le navigateur du Mac, suivi en direct avec le compte `proche`.
 - **Sécurité :** le lien est maintenant **chiffré** (limite L9 du dossier sécurité réduite) ; aucun fichier hors du site n'est accessible (tentative de lecture de `.env` vérifiée : refusée) ; en-têtes `nosniff` et `no-referrer` (le code de suivi n'est pas transmis à la carte OpenStreetMap). La page ne contient aucune donnée : elle se connecte ensuite au broker avec le compte du proche (D30).
 
+## D35 — Back-end en ligne sur le VPS de l'école
+*Date : 14/12/2026*
+
+- **Besoin :** la grille demande un back-end **cloud**, et la démo ne marchait que sur le partage de connexion du Mac.
+- **Serveur :** VPS `vps125300.serveur-vps.net` (hébergeur LWS, Debian 12, 2 cœurs, 4 Go). Tout tourne dans Docker (`deploy/compose.yml`), envoyé depuis le Mac par `make vps-deploy`. L'installation du Mac reste intacte, en **secours**.
+- **Un vrai certificat :** Caddy obtient et renouvelle un certificat **Let's Encrypt**. L'app, l'API et la page de suivi passent toutes par le port 443 ; les proches n'ont **plus aucune CA à installer**. Cela corrige les limites L3 et L9 du dossier sécurité.
+- **Boîtiers :** ils gardent l'enrôlement (8443) et le mTLS (8884), avec une **nouvelle CA réservée au VPS**. La clé de la CA doit être sur le serveur pour signer ; celle du Mac n'y a pas été copiée, car l'iPhone et le Mac lui font confiance.
+- **Non publics :** Grafana, InfluxDB et la page admin n'écoutent que sur `127.0.0.1` ; on y accède par tunnel SSH (`make vps-tunnel`).
+- **Durcissement :** SSH par clé seulement, pare-feu, fail2ban, conteneurs en lecture seule et sans privilèges, un jeton InfluxDB par service (écriture pour l'historique, lecture pour l'API et Grafana : corrige L7).
+- **Corrigé avant la mise en ligne :** une connexion muette bloquait tout le service d'enrôlement ; le nom `historian` pouvait être demandé par un boîtier ; l'API voyait tous les clients avec l'adresse du proxy ; le jeton admin partait dans les journaux. Le service d'enrôlement n'a pas accès à Docker : c'est le broker qui surveille ses droits et se recharge.
+- **App :** un nom de domaine désigne le VPS (port 443), une adresse IP désigne le Mac (un port par service) : `mobile/src/lib/server.ts`.
+- **Vérifié depuis l'extérieur**, avec des comptes et un boîtier temporaires : ports privés fermés, certificat public, mauvais mot de passe refusé, droits de `mze` et `proche`, boîtier refusé sans certificat, enrôlement, mesure reçue par l'app et enregistrée dans InfluxDB, jeton de lecture qui ne peut pas écrire, retour complet après redémarrage du VPS.
+- **Limite :** certains réseaux (écoles, entreprises) bloquent 8443 et 8884. L'app et la page de suivi (443) n'ont pas ce problème ; le boîtier doit passer par le partage de connexion du téléphone.
+
 ---
 
 ## Questions ouvertes

@@ -50,7 +50,7 @@ ne donne plus accès à rien.
 
 ## 6. Où sont les données, et comment elles sont protégées
 
-Les données sont hébergées sur le serveur du projet, **sans sous-traitant**. Toutes les connexions
+Les données sont hébergées sur un serveur loué chez **LWS** (hébergeur français). Toutes les connexions
 sont **chiffrées** (TLS) ; ton mot de passe est rangé dans le stockage chiffré du téléphone et
 stocké **haché** sur le serveur ; chaque compte n'accède qu'à ses propres données. Les cartes sont
 affichées par Apple Plans (iPhone) ou OpenStreetMap (Android, navigateur), qui reçoivent la zone

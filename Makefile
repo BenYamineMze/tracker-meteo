@@ -10,7 +10,8 @@ APPLE_TEAM_ID ?=
 
 .DEFAULT_GOAL := help
 .PHONY: help start start-web status links open stop stop-all logs test test-app test-backend \
-        install-ios build-android firmware upload monitor
+        install-ios build-android firmware upload monitor box-vps box-mac \
+        vps-deploy vps-status vps-tunnel vps-compte vps-comptes-admin vps-approuver vps-revoquer vps-logs
 
 help: ## Affiche cette aide
 	@printf '\nUsage : make <cible>\n\n'
@@ -62,7 +63,39 @@ install-ios: ## Installe l'app sur l'iPhone branché (make install-ios APPLE_TEA
 build-android: ## Construit l'AAB signé pour le Play Store
 	@cd mobile && npm run build:android
 
+# --- Serveur en ligne (VPS, D35) ----------------------------------------------
+
+vps-deploy: ## VPS : envoie la dernière version et redémarre les services
+	@./deploy/deploy.sh
+
+vps-status: ## VPS : état des services, du boîtier et du disque
+	@./deploy/vps.sh status
+
+vps-tunnel: ## VPS : ouvre l'accès à Grafana, InfluxDB et la page admin
+	@./deploy/vps.sh tunnel
+
+vps-compte: ## VPS : crée ou change un mot de passe (make vps-compte NOM=mze)
+	@./deploy/vps.sh compte "$(NOM)"
+
+vps-comptes-admin: ## VPS : affiche les comptes Grafana, InfluxDB et le jeton admin
+	@./deploy/vps.sh admin
+
+vps-approuver: ## VPS : approuve un boîtier 48 h (make vps-approuver EMPREINTE=063e6054)
+	@./deploy/vps.sh approuver "$(EMPREINTE)"
+
+vps-revoquer: ## VPS : révoque le boîtier box-01
+	@./deploy/vps.sh revoquer box-01
+
+vps-logs: ## VPS : suit les journaux
+	@./deploy/vps.sh logs
+
 # --- Boîtier -----------------------------------------------------------------
+
+box-vps: ## Règle le boîtier sur le VPS (puis make upload)
+	@./firmware/uno-r4/serveur.sh vps
+
+box-mac: ## Règle le boîtier sur le Mac (puis make upload)
+	@./firmware/uno-r4/serveur.sh mac
 
 firmware: ## Compile le firmware du boîtier
 	@arduino-cli compile --fqbn $(FQBN) firmware/uno-r4/tracker_box

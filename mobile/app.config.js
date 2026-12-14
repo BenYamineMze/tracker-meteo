@@ -5,8 +5,7 @@
 //     (identifiant, plugins) ne servent qu'à fabriquer une app installée ; Expo Go les ignore,
 //     et l'app trouve toujours le broker grâce au serveur Expo du Mac.
 //   - App installée (iPhone par Xcode, Android / Play Store) : pas de serveur Expo,
-//     donc l'adresse du serveur est écrite dans l'app (SERVER_HOST, par défaut l'IP du
-//     Mac sur le partage de connexion).
+//     donc l'adresse du serveur est écrite dans l'app (SERVER_HOST, par défaut le VPS).
 //
 // Exemple : SERVER_HOST=192.168.1.20 npx expo run:android --variant release
 
@@ -68,7 +67,8 @@ module.exports = ({ config }) => ({
   ],
   extra: {
     ...config.extra,
-    // Adresse du serveur (broker 9443, API Historique 8445) pour une app installée.
-    serverHost: process.env.SERVER_HOST ?? "172.20.10.2",
+    // Serveur d'une app installée (D35) : le VPS, joignable de partout. Pour revenir au Mac
+    // (secours pour une démo sans Internet) : SERVER_HOST=172.20.10.2.
+    serverHost: process.env.SERVER_HOST ?? "vps125300.serveur-vps.net",
   },
 });

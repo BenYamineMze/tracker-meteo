@@ -69,3 +69,24 @@ class TestEntrees:
     def test_lieu_affiche_sans_adresse(self):
         # 2026-11-26 14:45:55 UTC = 15:45 à Paris : seule l'heure est montrée, jamais le lieu.
         assert api.place_label(1795704355) == "Départ à 15:45"
+
+
+class FausseRequete:
+    """Juste ce que client_ip() lit d'une requête HTTP."""
+
+    client_address = ("172.18.0.5", 1234)
+
+    def __init__(self, forwarded=None):
+        self.headers = {"X-Forwarded-For": forwarded} if forwarded else {}
+
+
+class TestAdresseDuClient:
+    def test_sans_proxy_l_en_tete_est_ignore(self, monkeypatch):
+        # Sinon, il suffirait de changer d'en-tête à chaque essai pour contourner le blocage.
+        monkeypatch.setattr(api, "BEHIND_PROXY", False)
+        assert api.Handler.client_ip(FausseRequete("1.2.3.4")) == "172.18.0.5"
+
+    def test_derriere_caddy_on_prend_l_adresse_qu_il_a_vue(self, monkeypatch):
+        monkeypatch.setattr(api, "BEHIND_PROXY", True)
+        assert api.Handler.client_ip(FausseRequete("9.9.9.9, 1.2.3.4")) == "1.2.3.4"
+        assert api.Handler.client_ip(FausseRequete()) == "172.18.0.5"

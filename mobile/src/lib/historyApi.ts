@@ -4,30 +4,21 @@
  * L'app ne lit PAS InfluxDB directement : il faudrait y mettre le token de la base,
  * que n'importe qui pourrait extraire de l'app. Elle passe par une petite API en
  * lecture seule, qui :
- *   - parle en HTTPS avec le même certificat que le broker (CA du lab, déjà approuvée
- *     sur le téléphone) ;
+ *   - parle en HTTPS (certificat public sur le VPS ; CA du lab sur le Mac) ;
  *   - demande le MÊME compte que le broker (Réglages > Compte) ;
  *   - ne renvoie que les sorties des boîtiers que ce compte a le droit de lire.
  */
-import { getBrokerUrl } from "@/constants/mqtt";
+import { getServerHost } from "@/constants/mqtt";
 import type { Credentials } from "@/lib/credentials";
+import { serverUrls } from "@/lib/server";
 import type { SessionDetail, SessionSummary } from "@/types/history";
 
-/** Port de l'API Historique sur le Mac (même machine que le broker). */
-const HISTORY_API_PORT = 8445;
 /** Au-delà, on abandonne : l'écran affiche alors les sorties gardées sur le téléphone. */
 const TIMEOUT_MS = 8000;
 
-/**
- * Adresse de l'API. Par défaut : la même machine que le broker, en HTTPS sur le port
- * 8445. On peut la forcer avec EXPO_PUBLIC_HISTORY_URL (ex. https://172.20.10.2:8445).
- */
+/** Adresse de l'API : la même machine que le broker. EXPO_PUBLIC_HISTORY_URL permet de la forcer. */
 export function getHistoryApiUrl(): string {
-  const fromEnv = process.env.EXPO_PUBLIC_HISTORY_URL;
-  if (fromEnv) return fromEnv;
-  // « wss://172.20.10.2:9443 » → « 172.20.10.2 »
-  const host = getBrokerUrl().match(/^wss?:\/\/([^:/]+)/)?.[1] ?? "localhost";
-  return `https://${host}:${HISTORY_API_PORT}`;
+  return process.env.EXPO_PUBLIC_HISTORY_URL || serverUrls(getServerHost()).history;
 }
 
 /** Erreur lisible par l'utilisateur (le message est affiché tel quel à l'écran). */

@@ -9,7 +9,28 @@ dépôt (`~/tracker-meteo`). Les explications détaillées sont dans les README 
 
 ---
 
-## 1. Démarrer toute la chaîne (démo)
+## 0. Serveur en ligne (VPS, D35)
+
+Les services tournent en permanence sur https://vps125300.serveur-vps.net : rien à démarrer sur le Mac.
+
+| Commande | Effet |
+|---|---|
+| `make vps-status` | état des services, boîtiers approuvés, disque |
+| `make vps-deploy` | envoie la dernière version du code et de la page de suivi |
+| `make vps-compte NOM=mze` | crée ou change un mot de passe (12 caractères au moins) |
+| `make vps-tunnel` | ouvre Grafana (13001), InfluxDB (18086) et la page admin (18444) sur le Mac |
+| `make vps-comptes-admin` | affiche les comptes d'administration et le jeton |
+| `make vps-approuver EMPREINTE=…` | approuve un boîtier pour 48 h, **après avoir comparé l'empreinte** |
+| `make vps-revoquer` | révoque `box-01` (certificat expiré, perte) |
+| `make box-vps` ou `make box-mac`, puis `make upload` | choisit le serveur du boîtier |
+
+Connexion directe : `ssh root@vps125300.serveur-vps.net` (par clé seulement : sauvegarder `~/.ssh/id_ed25519`).
+Expo Go utilise le Mac ; pour le VPS : `EXPO_PUBLIC_SERVER_HOST=vps125300.serveur-vps.net npx expo start`.
+Le boîtier doit passer par le partage de connexion : certains réseaux bloquent les ports 8443 et 8884.
+
+---
+
+## 1. Démarrer toute la chaîne sur le Mac (secours)
 
 **En une commande** (recommandé), depuis la racine du dépôt :
 

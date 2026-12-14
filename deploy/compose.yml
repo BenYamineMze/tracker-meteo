@@ -1,0 +1,156 @@
+# Tracker Météo sur le VPS (D35). Lancé par deploy/deploy.sh, jamais à la main sur le Mac.
+#
+#   Internet ── 80/443 ─▶ caddy ─┬─ /mqtt  ─▶ mosquitto (apps, identifiant + mot de passe)
+#                                ├─ /v1/*  ─▶ api
+#                                └─ le reste : page de suivi (fichiers)
+#   Boîtier  ── 8884 ───▶ mosquitto (certificat client obligatoire)
+#            ── 8443 ───▶ enroll
+#   Par tunnel SSH seulement (127.0.0.1) : Grafana 3001, InfluxDB 8086, page admin 8444.
+#
+# Attention : Docker ouvre lui-même les ports publiés, SANS passer par ufw. C'est donc
+# « 127.0.0.1: » devant un port qui le garde privé, pas le pare-feu.
+
+name: tracker
+
+x-python: &python
+  image: tracker-python
+  build: .
+  restart: unless-stopped
+  read_only: true            # le conteneur ne peut rien écrire hors des montages prévus
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    ports: ["80:80", "443:443"]
+    environment: ["PUBLIC_HOST=${PUBLIC_HOST}"]
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../mobile/dist-web:/srv:ro
+      - caddy-data:/data       # certificat Let's Encrypt : à garder entre deux redémarrages
+      - caddy-config:/config
+    networks: [front]
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    entrypoint: ["/bin/sh", "/mosquitto/run.sh"]
+    ports: ["8884:8884"]
+    volumes:
+      - ./mosquitto/run.sh:/mosquitto/run.sh:ro
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ../backend/secure/mosquitto/tls/certs:/mosquitto/config/certs:ro
+      - ../state/acl:/mosquitto/config/acl:ro
+      - ../state/passwd:/mosquitto/config/passwd:ro
+      - ../backend/secure/mosquitto/acl-app:/mosquitto/config/acl-app:ro
+    networks: [front, back]
+    restart: unless-stopped
+
+  enroll:
+    <<: *python
+    user: "10001:10001"
+    working_dir: /app/secure/enrollment_service
+    command: python enroll.py serve
+    ports: ["8443:8443", "127.0.0.1:8444:8444"]
+    environment:
+      M2DFS_MQTT_HOST: ${PUBLIC_HOST}
+      M2DFS_BROKER_LOCAL: mosquitto
+      M2DFS_RELOAD: watch
+      M2DFS_ALLOWED_NAMES: ${BOX_NAMES}
+      M2DFS_STATE_DIR: /state
+      M2DFS_HIDE_TOKEN: "1"
+    volumes:
+      - ../backend/secure/enrollment_service:/app/secure/enrollment_service:ro
+      - ../backend/secure/scripts:/app/secure/scripts:ro
+      - ../backend/secure/mosquitto/tls:/app/secure/mosquitto/tls:ro
+      - ../state/acl:/app/secure/mosquitto/acl
+      - ../state/enroll:/state
+    networks: [back]
+    depends_on: [mosquitto]
+
+  historian:
+    <<: *python
+    user: "10002:10002"
+    working_dir: /app/history
+    command: python historian.py
+    environment:
+      <<: &influx
+        INFLUX_URL: http://influxdb:8086
+        INFLUX_ORG: ${INFLUX_ORG}
+        INFLUX_BUCKET_MAIN: ${INFLUX_BUCKET_MAIN}
+        INFLUX_BUCKET_POSITIONS: ${INFLUX_BUCKET_POSITIONS}
+      INFLUX_TOKEN: ${INFLUX_TOKEN_HISTORIAN}
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "8884"
+    volumes:
+      - ../backend/history:/app/history:ro
+      - ../backend/secure/mosquitto/tls/certs/ca.crt:/app/secure/mosquitto/tls/certs/ca.crt:ro
+      - ../backend/secure/mosquitto/tls/private/historian.crt:/app/secure/mosquitto/tls/private/historian.crt:ro
+      - ../backend/secure/mosquitto/tls/private/historian.key:/app/secure/mosquitto/tls/private/historian.key:ro
+    networks: [back]
+    depends_on: [mosquitto, influxdb]
+
+  api:
+    <<: *python
+    user: "10002:10002"
+    working_dir: /app/history
+    command: python api.py
+    environment:
+      <<: *influx
+      INFLUX_TOKEN: ${INFLUX_TOKEN_READ}
+      API_BEHIND_PROXY: "1"
+    volumes:
+      - ../backend/history:/app/history:ro
+      - ../state/passwd:/app/secure/mosquitto/passwd:ro
+      - ../backend/secure/mosquitto/acl-app:/app/secure/mosquitto/acl-app:ro
+    networks: [front, back]
+    depends_on: [influxdb]
+
+  influxdb:
+    image: influxdb:2.7
+    ports: ["127.0.0.1:8086:8086"]
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUX_ADMIN_USER}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_ADMIN_PASSWORD}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUX_ORG}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUX_BUCKET_MAIN}
+      DOCKER_INFLUXDB_INIT_RETENTION: 30d
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN}
+      INFLUX_BUCKET_POSITIONS: ${INFLUX_BUCKET_POSITIONS}
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+      - ../backend/history/influxdb:/docker-entrypoint-initdb.d:ro
+    networks: [back]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.1.11
+    ports: ["127.0.0.1:3001:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      INFLUX_ORG: ${INFLUX_ORG}
+      INFLUX_TOKEN: ${INFLUX_TOKEN_READ}
+      INFLUX_BUCKET_MAIN: ${INFLUX_BUCKET_MAIN}
+    volumes:
+      - ../backend/history/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../backend/history/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks: [back]
+    depends_on: [influxdb]
+    restart: unless-stopped
+
+networks:
+  front:
+  back:
+
+volumes:
+  caddy-data:
+  caddy-config:
+  influxdb-data:
+  grafana-data:

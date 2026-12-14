@@ -20,6 +20,19 @@ Ce dossier décrit **ce qu'on protège**, **contre quoi**, **comment**, ce qui a
 
 ## 1. Périmètre
 
+> **Depuis le 14/12/2026, le back-end est en ligne sur un VPS (D35).** Le schéma ci-dessous décrit
+> l'installation du Mac, gardée en secours. Sur le VPS, les rôles sont les mêmes, avec ces différences :
+>
+> | Port public du VPS | Usage | Protection |
+> |---|---|---|
+> | 443 | app, API, page de suivi | certificat Let's Encrypt ; compte et mot de passe |
+> | 8884 | broker, boîtiers | mTLS, CA réservée au VPS |
+> | 8443 | enrôlement | noms de boîtiers limités, approbation humaine |
+> | 22 | administration | clé SSH seulement, fail2ban |
+> | 80 | renouvellement du certificat | redirigé vers 443 |
+>
+> Grafana, InfluxDB et la page admin ne sont joignables que par tunnel SSH.
+
 ```mermaid
 flowchart LR
     subgraph Terrain
@@ -239,9 +252,10 @@ courant : elle révèle où vit et où se trouve une personne.
 ### 6.5 Sécurité et sous-traitants
 
 - La sécurité exigée par le RGPD est l'objet de ce dossier (sections 3 à 5).
-- **Aucun sous-traitant ni transfert hors UE** : tout est hébergé sur le Mac du projet. Seules les
-  cartes sont fournies par un service externe (Plans d'Apple sur l'iPhone, OpenStreetMap dans un
-  navigateur), qui reçoit la zone affichée à l'écran, comme pour n'importe quelle carte.
+- **Un sous-traitant : l'hébergeur du VPS** (LWS, société française), depuis le 14/12/2026 (D35). Il
+  stocke les données sans les utiliser. À confirmer avec l'école, titulaire du VPS : le contrat de
+  sous-traitance (article 28) et le pays du centre de données. Les cartes sont fournies par un service
+  externe (Plans d'Apple sur l'iPhone, OpenStreetMap ailleurs), qui reçoit la zone affichée.
 
 ### 6.6 Information de l'utilisateur
 
@@ -294,15 +308,17 @@ done
 | # | Limite | Risque | Amélioration |
 |---|---|---|---|
 | L1 | Clé du boîtier stockée **en clair** dans la flash du module Wi-Fi (élément sécurisé logiciel) | un accès physique ou un firmware modifié peut la lire | puce sécurisée matérielle (ex. ATECC608) |
-| L2 | Page admin de l'enrôlement en **HTTP** sur le réseau local | le jeton admin circule en clair | HTTPS sur la page admin, ou accès limité au Mac |
-| L3 | CA du lab installée sur le téléphone | elle pourrait signer un certificat pour n'importe quel site | la retirer après le projet ; en production, certificat reconnu publiquement |
+| L2 | Page admin de l'enrôlement en **HTTP** | jeton en clair, sur l'installation du Mac seulement | **corrigé sur le VPS** : accessible uniquement par tunnel SSH, donc chiffré (D35) |
+| L3 | CA du lab installée sur le téléphone et le Mac | elle pourrait signer un certificat pour n'importe quel site | **plus nécessaire avec le VPS** (certificat public, D35) : la retirer, sauf si on garde le Mac en secours |
 | L4 | Un compte « proche » peut s'abonner à **tous** les partages (`share/#`) | il pourrait lire les partages dont il n'a pas le code | droits par utilisateur (plugin de sécurité dynamique de Mosquitto), ou un broker par famille |
-| L5 | Pas de blocage après plusieurs mauvais mots de passe **sur le broker** (seulement sur l'API) | force brute possible sur le port 9443 | plugin d'authentification avec limitation, ou pare-feu |
+| L5 | Pas de blocage après plusieurs mauvais mots de passe **sur le broker** (seulement sur l'API) | force brute possible, désormais depuis Internet | atténué sur le VPS : 12 caractères minimum, hachage à 20 000 tours ; reste à limiter les essais par adresse |
 | L6 | Certificat de boîtier **sans renouvellement automatique** | réapprobation manuelle toutes les 8 h (48 h max) | renouvellement automatique tant que le boîtier n'est pas révoqué |
-| L7 | Token InfluxDB **administrateur** utilisé par `historian.py`, l'API et Grafana | une fuite du `.env` donne tous les droits sur la base | un token par service : écriture seule (historian), lecture seule (API, Grafana) |
+| L7 | Token InfluxDB **administrateur** partagé par les services, sur l'installation du Mac | une fuite du `.env` donne tous les droits | **corrigé sur le VPS** : un token par service, lecture seule pour l'API et Grafana (D35) |
 | L8 | Version navigateur : le compte est gardé dans le stockage local du navigateur | moins protégé que le trousseau | version web réservée à la démo ; session à durée limitée |
-| L9 | La page de suivi est servie en HTTPS par le Mac (D34), mais l'appareil du proche doit approuver la CA du lab (D30) | lien valable seulement sur le réseau local ; installation de la CA chez le proche | page et broker en ligne, avec un certificat reconnu publiquement |
+| L9 | Page de suivi limitée au réseau local, CA à installer chez le proche | sur l'installation du Mac seulement | **corrigé avec le VPS** : lien valable partout, certificat public (D35) |
 | L10 | Comptes créés à la main par l'administrateur | ne passe pas à l'échelle | inscription dans l'app, avec vérification |
+| L11 | La clé de la CA des boîtiers est sur le VPS (l'enrôlement signe avec) | une intrusion sur le VPS permettrait de créer de faux boîtiers | CA réservée à cet usage : aucun téléphone ne lui fait confiance ; module matériel (HSM) en production |
+| L12 | L'hébergeur a un accès physique au serveur | lecture possible des données | contrat d'hébergement ; chiffrement du disque |
 
 Ces limites sont **connues et acceptées** dans le cadre d'un projet de démonstration sur réseau local.
 Aucune ne remet en cause la sécurité du sportif (R4, R14) : le boîtier prévient toujours, même seul.

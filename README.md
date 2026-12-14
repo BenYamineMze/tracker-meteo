@@ -84,7 +84,11 @@ EXPO_PUBLIC_BROKER_URL=ws://192.168.1.20:9001
 
 L'adresse utilisée et l'état de la connexion sont visibles dans l'onglet Réglages.
 
-## Démarrer la démo
+## Serveur en ligne
+
+Le back-end tourne sur https://vps125300.serveur-vps.net (D35) : `make vps-status`, `make vps-deploy`.
+
+## Démarrer la démo sur le Mac (secours)
 
 ```bash
 make            # liste des commandes

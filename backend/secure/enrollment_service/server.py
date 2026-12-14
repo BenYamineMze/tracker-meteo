@@ -7,6 +7,7 @@ L'approbation exige le jeton admin, imprimé au lancement de `enroll.py serve`.
 from __future__ import annotations
 
 import json
+import os
 import ssl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -21,6 +22,15 @@ SERVERS: list[ThreadingHTTPServer] = []
 
 class QuietHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    def setup(self) -> None:
+        # [Tracker Météo] La négociation TLS se fait ICI, dans le fil de ce client, avec un
+        # délai maximal. Avant, elle se faisait dans la boucle d'accueil : un seul client qui
+        # se connecte sans rien envoyer bloquait le service pour tout le monde.
+        self.request.settimeout(20)
+        if isinstance(self.request, ssl.SSLSocket):
+            self.request.do_handshake()
+        super().setup()
 
     def log_message(self, fmt: str, *args) -> None:
         # command/path n'existent pas si la requête est mal formée (parse_request échoue)
@@ -159,11 +169,17 @@ class ReuseServer(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
 
+    def handle_error(self, request, client_address) -> None:
+        # Robots d'Internet (TLS invalide, connexion muette) : une ligne, pas une trace complète.
+        import sys
+
+        print(f"[{client_address[0]}] connexion abandonnée : {type(sys.exc_info()[1]).__name__}")
+
 
 def _listen(handler, host: str, port: int, context: ssl.SSLContext | None = None) -> ThreadingHTTPServer:
     httpd = ReuseServer((host, port), handler)
     if context is not None:
-        httpd.socket = context.wrap_socket(httpd.socket, server_side=True)
+        httpd.socket = context.wrap_socket(httpd.socket, server_side=True, do_handshake_on_connect=False)
     SERVERS.append(httpd)
     return httpd
 
@@ -189,7 +205,11 @@ def serve() -> None:
     threading.Thread(target=enroll_httpd.serve_forever, daemon=True).start()
     print("Enrôlement  https://%s:%d/v1/enroll" % (enroll.MQTT_HOST_DEVICE, enroll.ENROLL_PORT))
     print("Admin       http://%s:%d/admin" % (enroll.MQTT_HOST_DEVICE, enroll.ADMIN_PORT))
-    print("Jeton admin %s" % token)
+    # [Tracker Météo] Sur le VPS, la sortie part dans les journaux Docker : pas de jeton dedans.
+    if os.environ.get("M2DFS_HIDE_TOKEN") == "1":
+        print("Jeton admin : voir le fichier admin.token")
+    else:
+        print("Jeton admin %s" % token)
     print("Le jeton autorise l'approbation. Il ne va pas dans le sketch.")
     try:
         admin_httpd.serve_forever()

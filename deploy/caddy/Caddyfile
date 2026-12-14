@@ -1,0 +1,33 @@
+# HTTPS du VPS (D35). Caddy obtient et renouvelle seul un certificat Let's Encrypt :
+# reconnu par tous les téléphones et navigateurs, les proches n'ont rien à installer.
+# Pas de journal d'accès : les adresses contiennent les codes de suivi des proches.
+{$PUBLIC_HOST} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		# Le code de suivi est dans l'adresse : ne pas la transmettre au site de la carte.
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	# App et page de suivi → broker (MQTT sur WebSocket).
+	handle /mqtt {
+		reverse_proxy mosquitto:9001
+	}
+
+	# API Historique.
+	handle /v1/* {
+		reverse_proxy api:8445
+	}
+
+	# Page de suivi : toute adresse inconnue (ex. /suivre/K7Q2M9XA) renvoie l'app.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		@page path / /index.html /suivre/*
+		header @page Cache-Control no-store
+		file_server
+	}
+}
