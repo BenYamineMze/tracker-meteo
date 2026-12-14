@@ -7,14 +7,14 @@
 #   APPLE_TEAM_ID=<ton équipe> ./scripts/install-ios.sh
 #
 # APPLE_TEAM_ID : identifiant de ta « Personal Team » (Xcode > Settings > Accounts).
-# SERVER_HOST   : adresse du Mac (par défaut 172.20.10.2, le partage de connexion).
+# SERVER_HOST   : serveur écrit dans l'app (par défaut le VPS ; 172.20.10.2 pour le Mac).
 set -e
 cd "$(dirname "$0")/.."
 : "${APPLE_TEAM_ID:?Indique ton équipe Apple : APPLE_TEAM_ID=XXXXXXXXXX ./scripts/install-ios.sh}"
 export LANG=en_US.UTF-8
 
 # 1. Premier iPhone branché (identifiant de l'appareil).
-DEVICE=$(xcrun devicectl list devices 2>/dev/null | awk '/iPhone/ && /connected/ {for (i = 1; i <= NF; i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) print $i}' | head -1)
+DEVICE=$(xcrun devicectl list devices 2>/dev/null | awk '/iPhone/ && /physical/ && (/connected/ || /available/) {for (i = 1; i <= NF; i++) if ($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) print $i}' | head -1)
 [ -n "$DEVICE" ] || { echo "Aucun iPhone branché et déverrouillé."; exit 1; }
 echo "iPhone : $DEVICE"
 
