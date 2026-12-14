@@ -1,7 +1,16 @@
 # Déroulé de la démo
 
-Démo en direct de **10 minutes**, puis questions. Pour un passage de 5 minutes, garder seulement les
-étapes marquées ★.
+Soutenance de **30 minutes, questions comprises**, avec le diapo [`soutenance.pptx`](soutenance.pptx).
+Ce que je dis à chaque diapo est dans les **notes** du fichier.
+
+| Temps | Quoi | Diapos |
+|---|---|---|
+| 0:00 – 6:00 | Le problème, la solution, l'architecture, la détection d'orage | 1 à 5 |
+| **6:00 – 13:00** | **Démo en direct** (§ 2) | 6 |
+| 13:00 – 22:00 | Pannes, sécurité, vie privée, tests, choix, limites, conclusion | 7 à 14 |
+| 22:00 – 30:00 | Questions | 15 à 17, en secours |
+
+Si je prends du retard : sauter les étapes sans ★ de la démo, puis les diapos 9 et 11.
 
 **Le fil conducteur :** un randonneur part seul, un orage arrive. Tout ce qu'on montre répond à une
 question : *qui le prévient, qui prévient ses proches, et que se passe-t-il si le réseau lâche ?*
@@ -22,22 +31,22 @@ Réglages de l'app : activité **Randonnée**, position « **En cas d'alerte** �
 
 ---
 
-## 2. Le déroulé, minute par minute
+## 2. La démo, minute par minute
+
+Les temps partent du **début de la démo** (6:00 dans la soutenance).
 
 | Temps | Ce que je fais | Ce que je dis |
 |---|---|---|
-| **0:00** ★ | Rien. Je regarde le jury. | Le pitch (§ 3). |
-| **0:45** ★ | Je montre le boîtier, LED **verte**. Je **souffle** sur le capteur : l'humidité monte dans l'app. | « Voici de vraies mesures. Elles partent du boîtier, passent par un serveur en ligne et s'affichent sur mon téléphone, toutes les 5 secondes. » |
-| **1:30** | Je tape `h` (chaud et humide). L'app est sur Randonnée : vert. Je passe sur **Course** : le boîtier devient **orange**. Je reviens à Randonnée, puis je tape `r`. | « Même météo, mais courir par 28 °C n'est pas marcher par 28 °C. L'app envoie au boîtier les seuils de l'activité choisie. » |
-| **2:15** ★ | Je **démarre une sortie**, retour prévu dans 1 h. La page du proche se met à jour. | « Mon proche n'a rien installé : un lien, un compte. Il voit que je vais bien, pas où je suis. C'est mon réglage par défaut. » |
-| **3:00** ★ | Je tape `s` (orage). **Il faut environ 1 minute.** | « La pression chute. Le capteur de l'école ne la mesure pas : **elle est simulée**, la température et l'humidité restent réelles. » Puis j'enchaîne sur l'architecture (§ 4) pendant l'attente. |
-| **4:15** ★ | LED **orange**, puis **rouge**. Alerte plein écran sur l'iPhone. Le proche reçoit l'alerte **et la position**. | « Personne n'a rien touché. L'app a vu la tendance, prévenu le sportif, forcé le boîtier au rouge et prévenu le proche. Ma position n'apparaît que maintenant, parce qu'il y a danger. » |
-| **5:00** | Je tape `n` : la météo redevient normale, la LED **reste rouge**. | « Une commande de l'app peut aggraver la couleur, jamais l'adoucir. Un pirate ne peut pas afficher vert pendant un orage. » |
-| **5:30** ★ | Je **termine la sortie**. Historique, puis le détail : trace, courbes, alerte. | « La trace est effacée au bout de 7 jours, le résumé au bout de 30. On garde le chiffre, pas le trajet. » |
-| **6:15** | Grafana : la pression qui chute, la frise des couleurs. | « L'app répond à : est-ce dangereux maintenant ? Grafana répond à : que s'est-il passé, et pourquoi ? » |
-| **7:00** ★ | Je **débranche le boîtier** du Mac. Après une quinzaine de secondes, l'app affiche « hors ligne ». | « Le boîtier ne peut plus rien dire. C'est le serveur qui l'annonce à sa place : il lui avait confié ce message en se connectant. » |
-| **7:45** ★ | Le pitch sécurité (§ 5). | |
-| **9:00** ★ | Les limites (§ 6), puis la conclusion. | « Le boîtier prévient même tout seul, sans réseau et sans téléphone. C'est le choix dont je suis le plus fier. » |
+| **0:00** ★ | Je montre le boîtier, LED **verte**. Je **souffle** sur le capteur : l'humidité monte dans l'app. | « Voici de vraies mesures. Elles partent du boîtier, passent par un serveur en ligne et s'affichent sur mon téléphone, toutes les 5 secondes. » |
+| **0:45** | Je tape `h` (chaud et humide). L'app est sur Randonnée : vert. Je passe sur **Course** : le boîtier devient **orange**. Je reviens à Randonnée, puis je tape `r`. | « Même météo, mais courir par 28 °C n'est pas marcher par 28 °C. L'app envoie au boîtier les seuils de l'activité choisie. » |
+| **1:30** ★ | Je **démarre une sortie**, retour prévu dans 1 h. La page du proche se met à jour. | « Mon proche n'a rien installé : un lien, un compte. Il voit que je vais bien, pas où je suis. C'est mon réglage par défaut. » |
+| **2:15** ★ | Je tape `s` (orage). **Il faut environ 1 minute.** | « La pression chute. Le capteur de l'école ne la mesure pas : **elle est simulée**, la température et l'humidité restent réelles. » Pendant l'attente, je montre la courbe de tendance dans l'onglet Sortie. |
+| **3:30** ★ | LED **orange**, puis **rouge**. Alerte plein écran sur l'iPhone. Le proche reçoit l'alerte **et la position**. | « Personne n'a rien touché. L'app a vu la tendance, prévenu le sportif, forcé le boîtier au rouge et prévenu le proche. Ma position n'apparaît que maintenant, parce qu'il y a danger. » |
+| **4:15** | Je tape `n` : la météo redevient normale, la LED **reste rouge**. | « Une commande de l'app peut aggraver la couleur, jamais l'adoucir. Un pirate ne peut pas afficher vert pendant un orage. » |
+| **4:45** ★ | Je **termine la sortie**. Historique, puis le détail : trace, courbes, alerte. | « La trace est effacée au bout de 7 jours, le résumé au bout de 30. On garde le chiffre, pas le trajet. » |
+| **5:30** | Grafana : la pression qui chute, la frise des couleurs. | « L'app répond à : est-ce dangereux maintenant ? Grafana répond à : que s'est-il passé, et pourquoi ? » |
+| **6:15** ★ | Je **débranche le boîtier** du Mac. Après une quinzaine de secondes, l'app affiche « hors ligne ». | « Le boîtier ne peut plus rien dire. C'est le serveur qui l'annonce à sa place : il lui avait confié ce message en se connectant. » |
+| **7:00** | Je reviens au diapo. | Diapo 7 : « Quand un maillon tombe, un autre prévient. » |
 
 > **Ne pas rebrancher le boîtier trop tôt** : il met 20 à 40 secondes à revenir.
 
@@ -60,7 +69,7 @@ essai précédent, taper `c`.
 
 ---
 
-## 4. L'architecture, à dire pendant la minute d'attente
+## 4. L'architecture (diapos 4 et 5)
 
 ```mermaid
 flowchart LR
@@ -82,7 +91,7 @@ flowchart LR
 
 ---
 
-## 5. Le pitch sécurité (1 minute)
+## 5. La sécurité en une minute (diapos 8 et 9, en version courte)
 
 > « Chaque boîtier fabrique sa propre clé. Pour entrer dans le système, un humain compare une empreinte
 > que seul ce boîtier peut produire, puis l'approuve. Son certificat ne dure que quelques heures : un
@@ -113,6 +122,7 @@ flowchart LR
 - [ ] `make install-ios APPLE_TEAM_ID=…` : l'app expire au bout de 7 jours.
 - [ ] Certificat du boîtier : `make vps-revoquer`, RESET de la carte, **comparer l'empreinte** du moniteur série avec celle de `make vps-status`, puis `make vps-approuver EMPREINTE=…` (48 h au maximum).
 - [ ] `make vps-status` : sept services démarrés, boîtier approuvé.
+- [ ] Diapo : photos en place, diapo 13 à jour, une copie sur clé USB.
 - [ ] **Répéter en entier, deux fois**, avec un chronomètre.
 - [ ] **Filmer une répétition réussie** : c'est le dernier filet de sécurité.
 - [ ] Charger l'iPhone et le Mac. Prendre le câble USB du boîtier, l'adaptateur vidéo et une multiprise.
