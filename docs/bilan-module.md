@@ -15,7 +15,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 |---|---|---|
 | **Portable** | ✅ | Une seule base de code React Native / Expo : iPhone et navigateur, testés en vrai. Android non testé. |
 | **Performant** | ⚠️ | Mesures en QoS 0 (rien ne bloque), historique moyenné côté serveur (150 points au plus par courbe), points GPS imprécis écartés. **Rien n'est mesuré** (temps de chargement, mémoire). |
-| **Maintenable** | ✅ | TypeScript strict, ESLint, contextes séparés, code commenté, décisions documentées. **59 tests automatisés** (app et back-end) et **intégration continue** GitHub Actions à chaque envoi (D32). Les tests ont trouvé un vrai bug (fausse alerte orage en montée), corrigé. |
+| **Maintenable** | ✅ | TypeScript strict, ESLint, contextes séparés, code commenté, décisions documentées. **62 tests automatisés** (app et back-end) et **intégration continue** GitHub Actions à chaque envoi (D32). Les tests ont trouvé un vrai bug (fausse alerte orage en montée), corrigé. |
 | **Prod, QoS** | ✅ | QoS choisie par message (0 mesures, 1 alertes et commandes), `retained` pour les états, Last Will, comptes, TLS. |
 | **Usage batterie** | ⚠️ | GPS toutes les 10 s ou 10 m, seulement pendant une sortie. Mais haute précision demandée, consommation **non mesurée**, boîtier sur batterie **non testé**. |
 
@@ -33,8 +33,8 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 
 | Attendu | État | Ce qu'on a |
 |---|---|---|
-| **Killing** (app tuée par le système) | ❌ | Non traité : app fermée → plus de suivi GPS ni de surveillance de l'orage. Le boîtier continue d'alerter et le proche voit « pas de nouvelles depuis… ». À expliquer à l'oral ; idéalement, localisation en arrière-plan. |
-| **Swift iOS** | ❌ | Pas de code Swift écrit par nous. Natif utilisé à travers les bibliothèques : carte Plans (MapKit), trousseau iOS (Keychain). |
+| **Killing** (app tuée par le système) | ✅ | Écran éteint, l'app reste active pendant une sortie. Si elle est tuée, iOS prévient en 2 minutes au plus, et la sortie reprend à la réouverture (D36). Testé dans le simulateur ; à confirmer en vraie sortie. |
+| **Swift iOS** | ✅ | Module Swift `mobile/modules/outing-guard` : CoreLocation en arrière-plan et notification programmée (D36). Autre natif, par bibliothèques : Plans (MapKit), trousseau (Keychain). |
 
 ## Déploiement Arduino et ESP32
 
@@ -77,8 +77,8 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 | # | Point | Pourquoi | État |
 |---|---|---|---|
 | 1 | **App installée sur l'iPhone** | livrable explicite | ✅ iPhone (D33). Play Store **abandonné** (27/11) : l'AAB signé reste disponible (`make build-android`, artefact de la CI) comme preuve de déploiement Android |
-| 2 | **Natif et « killing »** : expliquer le comportement quand iOS tue l'app ; localisation en arrière-plan ; petit module Swift | lignes « Killing » et « Swift iOS » | ❌ |
-| 3 | **Tests automatisés** (détection d'orage, validation des messages, distances) | « Maintenable » | ✅ 59 tests + CI (D32) |
+| 2 | **Natif et « killing »** : module Swift, suivi écran éteint, alerte si l'app est tuée, reprise de la sortie | lignes « Killing » et « Swift iOS » | ✅ D36 ; à essayer dehors, téléphone en poche |
+| 3 | **Tests automatisés** (détection d'orage, validation des messages, distances) | « Maintenable » | ✅ 62 tests + CI (D32) |
 | 4 | **Back-end cloud** | « back-end cloud » | ✅ déployé (D35) ; iPhone connecté, bascule du boîtier à faire |
 | 5 | **Batterie** : mesurer, puis ajuster le GPS ; boîtier sur batterie | « Usage batterie » | ⚠️ |
 | 6 | **Mise à jour du firmware** : limite assumée, ou OTA | « Mise à jour » | ⚠️ |

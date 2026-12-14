@@ -1,4 +1,5 @@
-import { Stack } from "expo-router";
+import { SplashScreen, Stack } from "expo-router";
+import { useEffect } from "react";
 
 import { ShareRequestPrompt } from "@/components/ShareRequestPrompt";
 import { StormWatch } from "@/components/StormWatch";
@@ -10,6 +11,12 @@ import { SessionProvider } from "@/context/SessionContext";
 import { ShareProvider } from "@/context/ShareContext";
 
 export default function RootLayout() {
+  // Je masque moi-même l'écran de lancement : expo-router le fait aussi, mais sa demande peut
+  // être annulée s'il se recharge au même moment, et l'app resterait sur l'écran bleu.
+  useEffect(() => {
+    SplashScreen.hide();
+  }, []);
+
   return (
     // Les contextes englobent toute l'app. L'ordre compte : chacun peut utiliser
     // ceux qui l'entourent (la sortie a besoin de MQTT ; le partage a besoin de la sortie).

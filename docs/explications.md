@@ -626,7 +626,7 @@ Les citer montre qu'on a **compris** le système, pas seulement suivi un tutorie
 4. **Un proche peut lire tous les partages** (`share/#`) : l'ACL ne sait pas limiter un compte aux codes qu'il connaît. Parade : droits par utilisateur (plugin de sécurité dynamique de Mosquitto).
 5. **Certificat court sans renouvellement automatique** : après 8 h, révoquer puis réapprouver.
 6. **Comptes créés à la main** par l'administrateur.
-7. **Notifications seulement app ouverte** (pas de push serveur).
+7. **Pas de push serveur** : les alertes viennent de l'app. Écran éteint, elle reste active pendant une sortie (D36) ; si iOS la tue, une notification prévient que la surveillance s'est arrêtée.
 8. Le **broker de développement** (`backend/`) reste **sans sécurité** : outil de test, jamais pour la démo finale.
 
 ---
@@ -684,6 +684,17 @@ la panne.
 > boîtier n'écrit que ses topics, le sportif ne pilote que son boîtier, le proche ne fait que lire le
 > partage. On a vérifié chaque droit par des tests, et on assume des limites claires, comme la clé
 > stockée en clair dans la flash du module. »
+
+**« Que se passe-t-il si iOS tue l'application ? »**
+D'abord j'évite que ça arrive : pendant une sortie, un module Swift suit la position en arrière-plan,
+et iOS laisse alors tourner l'app. Si elle meurt quand même, elle ne peut plus rien dire. J'ai donc
+confié un message à iOS **à l'avance** : « ta sortie n'est plus surveillée », prévu dans 2 minutes, et
+repoussé toutes les 30 secondes tant que l'app vit. C'est le même principe que le **Last Will** du
+boîtier. En rouvrant l'app, la sortie reprend, et l'écran dit combien de temps elle n'a pas surveillé.
+
+**« Pourquoi du Swift, et pas tout en JavaScript ? »**
+Parce que le JavaScript est justement ce qu'iOS arrête. Le module est petit et ne fait que ce que le
+JavaScript ne peut pas faire ; la logique (orage, trace, partage) reste commune et testée.
 
 ---
 

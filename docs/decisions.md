@@ -370,6 +370,24 @@ Il est mis à jour à chaque décision importante.
 
 ---
 
+### D36 : surveiller écran éteint, et prévenir si iOS tue l'app (module Swift)
+
+*Date : 14/12/2026*
+
+- **Problème :** iOS endort une app quelques secondes après sa mise en arrière-plan. Téléphone en poche, il n'y avait plus ni GPS, ni connexion au broker, ni détection d'orage : la promesse de l'app tombait au moment où on en a besoin.
+- **Décision :** un module natif en **Swift**, `mobile/modules/outing-guard` (API Expo Modules), actif seulement pendant une sortie :
+  - **Rester en vie :** suivi de position en arrière-plan (`CLLocationManager`, `allowsBackgroundLocationUpdates`, mode `location`). Tant que la position est suivie, iOS laisse tourner l'app, donc aussi MQTT et la détection d'orage.
+  - **Prévenir si l'app meurt quand même (« killing ») :** une app morte ne peut rien envoyer. Je confie donc à iOS, à l'avance, une notification « Ta sortie n'est plus surveillée » dans 2 minutes, repoussée toutes les 30 secondes. Si l'app meurt, personne ne la repousse et iOS l'affiche. **Même principe que le Last Will du boîtier.**
+- **Reprise :** la sortie en cours est enregistrée sur le téléphone (`src/lib/activeOuting.ts`). À la réouverture, elle reprend (chrono, trace, retour prévu) et l'app **dit** combien de temps rien n'a été surveillé. Au-delà de 6 h, elle est oubliée.
+- **Vie privée :** l'autorisation reste « **Lorsque l'app est active** », pas « Toujours » : le suivi ne peut commencer qu'app ouverte, et iOS montre à l'utilisateur que sa position est utilisée. La sortie enregistrée est effacée à la fin.
+- **Pourquoi pas une notification push ?** Il faudrait un compte Apple payant et un serveur qui surveille chaque sortie. La notification programmée marche **sans réseau**.
+- **Ailleurs :** dans Expo Go, sur Android et dans le navigateur, le module n'existe pas ; l'app suit la sortie tant qu'elle est ouverte, comme avant.
+- **Corrigé au passage :** dans le simulateur, l'app restait bloquée sur l'écran de lancement ; `_layout.tsx` le masque maintenant lui-même.
+- **Vérifié dans le simulateur (iOS 27.2) :** écran verrouillé, les points continuent d'arriver ; app tuée (`kill -9`), la notification s'affiche environ 2 minutes après le dernier battement ; réouverture, la sortie reprend et le GPS repart.
+- **Limites :** si l'utilisateur ferme l'app, elle ne se relance pas seule ; il doit la rouvrir. Le GPS écran éteint consomme de la batterie (à mesurer).
+
+---
+
 ## Questions ouvertes
 
 - ~~**Rétention :** InfluxDB ou TimescaleDB ?~~ → InfluxDB (D27).

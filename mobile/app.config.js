@@ -27,6 +27,8 @@ module.exports = ({ config }) => ({
       ...config.ios?.infoPlist,
       // Pas de chiffrement propre à l'app (on utilise TLS du système) : déclaration exigée par Apple.
       ITSAppUsesNonExemptEncryption: false,
+      // Suivi pendant une sortie, écran éteint (module Swift OutingGuard, D36).
+      UIBackgroundModes: ["location"],
       // Depuis iOS 14, une app doit expliquer pourquoi elle accède au réseau local ; sans ce
       // texte, iOS peut bloquer la connexion au broker du Mac (172.20.10.2) sans rien dire.
       // Expo Go a déjà cette autorisation : c'est pourquoi tout marchait dans Expo Go.

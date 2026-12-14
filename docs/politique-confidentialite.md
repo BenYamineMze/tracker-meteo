@@ -31,6 +31,9 @@ Ton **consentement**, exprimé par tes actions : démarrer une sortie, renseigne
 ton code de suivi, choisir qui voit ta position (jamais, en cas d'alerte, toujours) ou accepter une
 demande de position d'un proche. Tu peux arrêter à tout moment.
 
+Sur iPhone, la position est suivie **pendant une sortie, même écran éteint**, pour continuer à
+surveiller l'orage. iOS te le signale. Le suivi s'arrête dès que tu termines la sortie.
+
 ## 4. Partage avec tes proches
 
 Tes proches ne voient que ce que tu partages, avec ton code de suivi : ta sortie en cours, ton
@@ -45,6 +48,7 @@ ne donne plus accès à rien.
 |---|---|
 | Positions GPS | **7 jours**, puis effacement automatique |
 | Mesures, sorties, alertes, résumés de sortie | **30 jours**, puis effacement automatique |
+| Copie de la sortie en cours, pour la reprendre si l'app est fermée | sur ton téléphone, effacée à la fin de la sortie |
 | Messages destinés à tes proches | non enregistrés |
 | Maison, réglages | sur ton téléphone, jusqu'à ce que tu les effaces |
 

@@ -4,7 +4,9 @@ import { DEVICE_ID, topicsFor } from "@/constants/mqtt";
 import { useActivity } from "@/context/ActivityContext";
 import { useMqtt } from "@/context/MqttContext";
 import { formatTime } from "@/lib/format";
+import { clearOuting, isResumable, loadOuting, saveOuting } from "@/lib/activeOuting";
 import { MAX_ACCURACY_M, trackDistanceKm, type LatLon } from "@/lib/geo";
+import { outingGuard } from "@/lib/outingGuard";
 import { getCurrentFix, startTracking, type Fix, type LocationMode, type StopTracking } from "@/lib/location";
 import { worstLevel } from "@/lib/safety";
 import { loadJson, saveJson } from "@/lib/storage";
@@ -30,6 +32,8 @@ type SessionContextValue = {
    * Sert à expliquer à l'utilisateur pourquoi la trace ne se dessine pas.
    */
   lastFix: Fix | null;
+  /** Durée de l'interruption (s), si la sortie en cours a été reprise après une fermeture de l'app. */
+  resumedAfterS: number | null;
   /** Démarre une sortie. Peut échouer (position refusée) : l'erreur est renvoyée à l'écran. */
   start: (expectedReturnTs: number | null) => Promise<void>;
   /** Termine la sortie : `user` (normal) ou `alert` (interrompue par une alerte). */
@@ -64,6 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<ActiveSession | null>(null);
   const [positions, setPositions] = useState<Position[]>([]);
   const [lastFix, setLastFix] = useState<Fix | null>(null);
+  const [resumedAfterS, setResumedAfterS] = useState<number | null>(null);
   const [finished, setFinished] = useState<SessionSummary[]>([]);
   const [locationMode, setLocationModeState] = useState<LocationMode>("gps");
   const [home, setHomeState] = useState<LatLon | null>(null);
@@ -78,6 +83,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Statistiques de la sortie, pour le résumé de fin.
   const maxLevelRef = useRef<SafetyLevel>("green");
   const tempRef = useRef({ sum: 0, count: 0 });
+  // Source de position de CETTE sortie (le réglage peut changer ensuite).
+  const modeRef = useRef<LocationMode>("gps");
 
   const topics = topicsFor(DEVICE_ID);
 
@@ -107,6 +114,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Si l'app se ferme pendant une sortie, on arrête proprement le suivi de position.
   useEffect(() => () => stopRef.current?.(), []);
 
+  /**
+   * Enregistre la sortie sur le téléphone : si l'app est tuée, elle reprendra là (D36).
+   * Appelé au départ, puis à chaque point et toutes les 30 s (à l'arrêt, il n'y a pas de point).
+   */
+  const persist = () => {
+    if (sessionRef.current === null) return;
+    saveOuting({
+      session: sessionRef.current,
+      positions: positionsRef.current,
+      mode: modeRef.current,
+      maxLevel: maxLevelRef.current,
+      temp: tempRef.current,
+      saved_ts: nowTs(),
+    });
+  };
+  useEffect(() => {
+    if (session === null) return;
+    const id = setInterval(persist, 30_000);
+    return () => clearInterval(id);
+  }, [session]);
+
   /** Nouveau point de position : on le garde s'il est assez précis, et on le publie. */
   const addFix = (fix: Fix) => {
     const current = sessionRef.current;
@@ -118,8 +146,42 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const position: Position = { session_id: current.session_id, ...fix };
     positionsRef.current = [...positionsRef.current, position];
     setPositions(positionsRef.current);
+    persist();
     publish(topics.position, position, { qos: 0, retain: false });
   };
+
+  /** Lance le suivi de position pour la sortie `sessionId`. */
+  const track = async (sessionId: string, origin: LatLon | undefined, demoStart?: number) => {
+    const stop = await startTracking(modeRef.current, addFix, origin, demoStart);
+    // Sortie terminée pendant le démarrage du suivi : ne pas laisser le GPS tourner.
+    if (sessionRef.current?.session_id === sessionId) stopRef.current = stop;
+    else stop();
+  };
+
+  // Au lancement de l'app : une sortie était-elle en cours quand elle s'est fermée ?
+  useEffect(() => {
+    Promise.all([loadOuting(), loadJson<LatLon | null>("home", null)]).then(async ([saved, savedHome]) => {
+      if (sessionRef.current !== null) return;
+      if (!isResumable(saved, nowTs())) {
+        // Rien à reprendre : j'annule aussi l'alerte « sortie plus surveillée » laissée chez iOS.
+        outingGuard?.stop();
+        clearOuting();
+        return;
+      }
+      sessionRef.current = saved.session;
+      positionsRef.current = saved.positions;
+      modeRef.current = saved.mode;
+      maxLevelRef.current = saved.maxLevel;
+      tempRef.current = saved.temp;
+      setPositions(saved.positions);
+      setResumedAfterS(nowTs() - saved.saved_ts);
+      setSession(saved.session);
+      // La position peut avoir été refusée entre-temps : la sortie reprend quand même, sans GPS.
+      await track(saved.session.session_id, savedHome ?? undefined, saved.positions.length).catch(() => {});
+    });
+    // Une seule fois, au lancement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const start = async (expectedReturnTs: number | null) => {
     if (sessionRef.current) return;
@@ -136,10 +198,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       expected_return_ts: expectedReturnTs,
     };
     sessionRef.current = newSession;
+    modeRef.current = locationMode;
     positionsRef.current = [];
     maxLevelRef.current = deviceState?.level ?? "green";
     tempRef.current = { sum: 0, count: 0 };
     setSession(newSession);
+    setResumedAfterS(null);
     setPositions([]);
     setLastFix(null);
 
@@ -155,7 +219,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     publish(topics.session, startEvent, { qos: 1, retain: false });
 
     addFix(first);
-    stopRef.current = await startTracking(locationMode, addFix, home ?? undefined);
+    persist();
+    await track(newSession.session_id, home ?? undefined);
   };
 
   const end = (reason: "user" | "alert") => {
@@ -197,6 +262,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     sessionRef.current = null;
     positionsRef.current = [];
+    clearOuting();
+    setResumedAfterS(null);
     setSession(null);
     setPositions([]);
     setLastFix(null);
@@ -223,6 +290,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         session,
         positions,
         lastFix,
+        resumedAfterS,
         start,
         end,
         finished,

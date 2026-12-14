@@ -27,7 +27,7 @@ import { evaluate, worstLevel, type Evaluation } from "@/lib/safety";
  * heure de retour prévue et tendance de pression corrigée de l'altitude.
  */
 export default function SortieScreen() {
-  const { session, positions, end, home } = useSession();
+  const { session, positions, end, home, resumedAfterS } = useSession();
 
   // Pas de sortie en cours : on invite à en démarrer une.
   if (session === null) {
@@ -52,7 +52,15 @@ export default function SortieScreen() {
     );
   }
 
-  return <ActiveSortie onEnd={() => end("user")} home={home} positions={positions} session={session} />;
+  return (
+    <ActiveSortie
+      onEnd={() => end("user")}
+      home={home}
+      positions={positions}
+      session={session}
+      resumedAfterS={resumedAfterS}
+    />
+  );
 }
 
 /**
@@ -85,10 +93,12 @@ type ActiveProps = {
   positions: Position[];
   home: LatLon | null;
   onEnd: () => void;
+  /** Durée de l'interruption, si l'app a été fermée pendant la sortie. */
+  resumedAfterS: number | null;
 };
 
 /** Écran d'une sortie en cours (séparé pour que les hooks ne soient appelés que dans ce cas). */
-function ActiveSortie({ session, positions, home, onEnd }: ActiveProps) {
+function ActiveSortie({ session, positions, home, onEnd, resumedAfterS }: ActiveProps) {
   const { profiles } = useActivity();
   const { telemetry, history } = useMqtt();
   const { lastFix, locationMode } = useSession();
@@ -136,6 +146,14 @@ function ActiveSortie({ session, positions, home, onEnd }: ActiveProps) {
       </View>
 
       <Text style={styles.clock}>{formatClock(now - session.started_ts)}</Text>
+
+      {/* L'app a été fermée en pleine sortie (D36) : le dire, la surveillance a un trou. */}
+      {resumedAfterS !== null && (
+        <Text style={styles.resumed}>
+          Sortie reprise : l&apos;app était fermée, rien n&apos;a été surveillé pendant{" "}
+          {resumedAfterS < 60 ? "moins d'une minute" : formatDuration(resumedAfterS)}.
+        </Text>
+      )}
 
       {/* Niveau de sécurité actuel, en pastille (neutre tant qu'aucune mesure n'est arrivée) */}
       {current !== null ? (
@@ -276,6 +294,14 @@ function ActiveSortie({ session, positions, home, onEnd }: ActiveProps) {
 }
 
 const styles = StyleSheet.create({
+  resumed: {
+    ...typography.label,
+    fontSize: 13,
+    color: getSafetyColors("orange").text,
+    backgroundColor: getSafetyColors("orange").background,
+    borderRadius: radius.tile,
+    padding: spacing.md,
+  },
   title: {
     ...typography.title,
     color: colors.textPrimary,

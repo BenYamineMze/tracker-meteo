@@ -48,3 +48,4 @@ example
 credentials/
 build-ios/
 dist-web/
+build-ios-sim/

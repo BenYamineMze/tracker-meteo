@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActivitySelector } from "@/components/ActivitySelector";
+import { outingGuard } from "@/lib/outingGuard";
 import { activities } from "@/constants/activities";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useActivity } from "@/context/ActivityContext";
@@ -102,7 +103,9 @@ export default function DemarrerScreen() {
         />
         <Text style={styles.cardText}>
           {locationMode === "gps"
-            ? "Position : GPS du téléphone (app ouverte)"
+            ? outingGuard !== null
+              ? "Position : GPS du téléphone, même écran éteint"
+              : "Position : GPS du téléphone (app ouverte)"
             : "Position : parcours de démonstration"}
         </Text>
       </View>

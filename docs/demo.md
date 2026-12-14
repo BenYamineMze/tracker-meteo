@@ -99,8 +99,8 @@ flowchart LR
 ## 6. Les limites, à dire avant qu'on me les demande
 
 1. **La pression est simulée** : le DHT11 ne la mesure pas. Un BME280 suffirait, un seul fichier change.
-2. **Si iOS ferme l'app, elle ne surveille plus l'orage.** Le boîtier continue d'alerter sur la
-   température et l'humidité, et le proche voit « pas de nouvelles depuis… ».
+2. **Si iOS ferme l'app, elle ne surveille plus l'orage**, mais le téléphone le dit en 2 minutes au
+   plus, et la sortie reprend à la réouverture. Pendant ce temps, le boîtier continue d'alerter.
 3. **La clé du boîtier** est dans une mémoire logicielle : une puce sécurisée la protégerait mieux.
 4. **Le firmware se met à jour par câble**, pas à distance.
 
@@ -160,18 +160,23 @@ serveur : MQTT est fait pour ça, il est léger et sait annoncer la disparition 
 
 **Pourquoi React Native ?**
 Un seul code pour l'iPhone et la page web du proche. La version Android a aussi été construite et
-lancée sur émulateur. Le natif reste présent à travers les cartes et le trousseau iOS.
+lancée sur émulateur. Ce que le JavaScript ne peut pas faire est écrit
+en **Swift** : continuer la surveillance écran éteint, et prévenir si iOS tue l'app.
+
+**Et si iOS tue l'application ?** (à montrer si on me le demande : balayer l'app, attendre 2 minutes)
+Une app morte ne peut rien envoyer. J'ai donc confié un message à iOS à l'avance, et je le repousse
+toutes les 30 secondes. Si l'app meurt, iOS l'affiche. C'est l'idée du Last Will, côté téléphone.
 
 **Que se passe-t-il si le téléphone s'éteint ?**
 Le boîtier continue seul. Le retard est calculé **chez le proche** : il est signalé même si mon téléphone
 ne répond plus.
 
 **Et la batterie ?**
-Le GPS ne tourne que pendant une sortie, un point toutes les 10 secondes ou tous les 10 mètres. Je n'ai
+Le GPS ne tourne que pendant une sortie, avec un point tous les 10 mètres : rien à l'arrêt. Je n'ai
 pas encore mesuré la consommation : c'est la prochaine étape.
 
 **Comment savez-vous que ça marche ?**
-59 tests automatiques, lancés à chaque envoi du code sur GitHub, qui compile aussi le firmware. Et les
+62 tests automatiques, lancés à chaque envoi du code sur GitHub, qui compile aussi le firmware. Et les
 droits du serveur sont testés depuis l'extérieur : mauvais mot de passe, boîtier sans certificat,
 proche trop curieux.
 
@@ -185,5 +190,5 @@ la carte, l'app, la détection d'orage, le suivi des proches, l'API, les droits 
 et son durcissement.
 
 **Avec un mois de plus ?**
-Un vrai capteur de pression, la surveillance en arrière-plan sur iOS, et la mise à jour du boîtier à
-distance.
+Un vrai capteur de pression, la surveillance écran éteint sur Android aussi, et la mise à jour du
+boîtier à distance.

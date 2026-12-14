@@ -1,7 +1,8 @@
 /**
  * Sources de position pendant une sortie.
  *
- * - « gps »  : le vrai GPS du téléphone (expo-location), app ouverte uniquement.
+ * - « gps »  : le vrai GPS du téléphone. App installée sur iPhone : par notre module Swift,
+ *   même écran éteint (outingGuard, D36). Ailleurs : expo-location, app ouverte.
  * - « demo » : un parcours enregistré rejoué en boucle. Sert à la présentation en
  *   salle, où l'on ne peut pas se déplacer, et aux tests dans le navigateur.
  *
@@ -11,6 +12,7 @@
 import * as Location from "expo-location";
 
 import type { LatLon } from "@/lib/geo";
+import { outingGuard } from "@/lib/outingGuard";
 
 export type LocationMode = "gps" | "demo";
 
@@ -101,19 +103,60 @@ export async function getCurrentFix(mode: LocationMode, demoOrigin?: LatLon): Pr
   }
 }
 
-/** Démarre le suivi : `onFix` est appelé à chaque nouveau point. Renvoie la fonction d'arrêt. */
+/** Rejoue le parcours de démo à partir du point `startAt`. */
+function startDemo(onFix: (fix: Fix) => void, origin: LatLon = DEMO_CENTER, startAt = 1): StopTracking {
+  let index = startAt;
+  const id = setInterval(() => onFix(demoFix(index++, origin)), DEMO_INTERVAL_MS);
+  return () => clearInterval(id);
+}
+
+/**
+ * Démarre le suivi : `onFix` est appelé à chaque nouveau point. Renvoie la fonction d'arrêt.
+ * `demoStart` : point du parcours de démo où reprendre, après une fermeture de l'app.
+ */
 export async function startTracking(
   mode: LocationMode,
   onFix: (fix: Fix) => void,
   demoOrigin?: LatLon,
+  demoStart = 1,
 ): Promise<StopTracking> {
+  // Dans le navigateur, le parcours de démo ne demande pas la position.
+  if (mode === "demo" && outingGuard === null) return startDemo(onFix, demoOrigin, demoStart);
+
+  // La surveillance d'orage doit continuer écran éteint, parcours de démo compris : dans les
+  // deux modes, c'est le suivi de position natif qui garde l'app en vie.
+  const allowed = await ensurePermission().then(
+    () => true,
+    (error) => {
+      // Le parcours de démo marche aussi sans la position : seulement, l'app s'endort écran éteint.
+      if (mode === "gps") throw error;
+      return false;
+    },
+  );
+  const guard = allowed ? outingGuard : null;
+  await guard?.start(
+    "Ta sortie n'est plus surveillée",
+    "L'app a été fermée : plus de détection d'orage ni de suivi pour tes proches. Rouvre-la pour reprendre.",
+  );
+
   if (mode === "demo") {
-    let index = 1;
-    const id = setInterval(() => onFix(demoFix(index++, demoOrigin ?? DEMO_CENTER)), DEMO_INTERVAL_MS);
-    return () => clearInterval(id);
+    const stopDemo = startDemo(onFix, demoOrigin, demoStart);
+    return () => {
+      stopDemo();
+      guard?.stop();
+    };
   }
 
-  await ensurePermission();
+  if (guard !== null) {
+    const listener = guard.addListener("onFix", (fix) =>
+      onFix({ ...fix, ts: Math.floor(fix.ts), acc_m: Math.round(fix.acc_m) }),
+    );
+    return () => {
+      listener.remove();
+      guard.stop();
+    };
+  }
+
   const subscription = await Location.watchPositionAsync(
     { accuracy: Location.Accuracy.High, timeInterval: GPS_INTERVAL_MS, distanceInterval: GPS_DISTANCE_M },
     (location) => onFix(toFix(location)),
