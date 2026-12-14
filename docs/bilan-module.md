@@ -33,7 +33,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 
 | Attendu | État | Ce qu'on a |
 |---|---|---|
-| **Killing** (app tuée par le système) | ✅ | Écran éteint, l'app reste active pendant une sortie. Si elle est tuée, iOS prévient en 2 minutes au plus, et la sortie reprend à la réouverture (D36). Testé dans le simulateur ; à confirmer en vraie sortie. |
+| **Killing** (app tuée par le système) | ✅ | Écran éteint, l'app reste active pendant une sortie. Si elle est tuée, iOS prévient en 2 minutes au plus, et la sortie reprend à la réouverture (D36). Testé dans le simulateur et sur iPhone. |
 | **Swift iOS** | ✅ | Module Swift `mobile/modules/outing-guard` : CoreLocation en arrière-plan et notification programmée (D36). Autre natif, par bibliothèques : Plans (MapKit), trousseau (Keychain). |
 
 ## Déploiement Arduino et ESP32
@@ -77,7 +77,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 | # | Point | Pourquoi | État |
 |---|---|---|---|
 | 1 | **App installée sur l'iPhone** | livrable explicite | ✅ iPhone (D33). Play Store **abandonné** (27/11) : l'AAB signé reste disponible (`make build-android`, artefact de la CI) comme preuve de déploiement Android |
-| 2 | **Natif et « killing »** : module Swift, suivi écran éteint, alerte si l'app est tuée, reprise de la sortie | lignes « Killing » et « Swift iOS » | ✅ D36 ; à essayer dehors, téléphone en poche |
+| 2 | **Natif et « killing »** : module Swift, suivi écran éteint, alerte si l'app est tuée, reprise de la sortie | lignes « Killing » et « Swift iOS » | ✅ D36, testé sur iPhone |
 | 3 | **Tests automatisés** (détection d'orage, validation des messages, distances) | « Maintenable » | ✅ 62 tests + CI (D32) |
 | 4 | **Back-end cloud** | « back-end cloud » | ✅ déployé (D35) ; iPhone connecté, bascule du boîtier à faire |
 | 5 | **Batterie** : mesurer, puis ajuster le GPS ; boîtier sur batterie | « Usage batterie » | ⚠️ |

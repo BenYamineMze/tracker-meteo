@@ -384,6 +384,7 @@ Il est mis à jour à chaque décision importante.
 - **Ailleurs :** dans Expo Go, sur Android et dans le navigateur, le module n'existe pas ; l'app suit la sortie tant qu'elle est ouverte, comme avant.
 - **Corrigé au passage :** dans le simulateur, l'app restait bloquée sur l'écran de lancement ; `_layout.tsx` le masque maintenant lui-même.
 - **Vérifié dans le simulateur (iOS 27.2) :** écran verrouillé, les points continuent d'arriver ; app tuée (`kill -9`), la notification s'affiche environ 2 minutes après le dernier battement ; réouverture, la sortie reprend et le GPS repart.
+- **Vérifié sur iPhone (14/12/2026) :** essai fait par moi sur le vrai téléphone, concluant.
 - **Limites :** si l'utilisateur ferme l'app, elle ne se relance pas seule ; il doit la rouvrir. Le GPS écran éteint consomme de la batterie (à mesurer).
 
 ---
