@@ -15,7 +15,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 |---|---|---|
 | **Portable** | ✅ | Une seule base de code React Native / Expo : iPhone et navigateur, testés en vrai. Android non testé. |
 | **Performant** | ⚠️ | Mesures en QoS 0 (rien ne bloque), historique moyenné côté serveur (150 points au plus par courbe), points GPS imprécis écartés. **Rien n'est mesuré** (temps de chargement, mémoire). |
-| **Maintenable** | ✅ | TypeScript strict, ESLint, contextes séparés, code commenté, décisions documentées. **54 tests automatisés** (app et back-end) et **intégration continue** GitHub Actions à chaque envoi (D32). Les tests ont trouvé un vrai bug (fausse alerte orage en montée), corrigé. |
+| **Maintenable** | ✅ | TypeScript strict, ESLint, contextes séparés, code commenté, décisions documentées. **59 tests automatisés** (app et back-end) et **intégration continue** GitHub Actions à chaque envoi (D32). Les tests ont trouvé un vrai bug (fausse alerte orage en montée), corrigé. |
 | **Prod, QoS** | ✅ | QoS choisie par message (0 mesures, 1 alertes et commandes), `retained` pour les états, Last Will, comptes, TLS. |
 | **Usage batterie** | ⚠️ | GPS toutes les 10 s ou 10 m, seulement pendant une sortie. Mais haute précision demandée, consommation **non mesurée**, boîtier sur batterie **non testé**. |
 
@@ -51,7 +51,7 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 | Les afficher | ✅ accueil, sortie, historique, détail d'une sortie, Grafana |
 | Alerter en cas de seuil dépassé | ✅ seuils par activité, orage par tendance de pression, LED orange puis rouge, notification, relais aux proches |
 | Synchroniser avec un back-end **cloud** | ✅ broker, InfluxDB, API et Grafana **en ligne sur le VPS de l'école**, certificat public (D35) ; iPhone connecté, reste à y basculer le boîtier |
-| Démo live et discussion des choix | ⚠️ éléments prêts, **déroulé à écrire** |
+| Démo live et discussion des choix | ⚠️ déroulé, pitch et plan de secours écrits (`demo.md`) ; **à répéter** |
 
 ## Livrable
 
@@ -78,9 +78,9 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 |---|---|---|---|
 | 1 | **App installée sur l'iPhone** | livrable explicite | ✅ iPhone (D33). Play Store **abandonné** (27/11) : l'AAB signé reste disponible (`make build-android`, artefact de la CI) comme preuve de déploiement Android |
 | 2 | **Natif et « killing »** : expliquer le comportement quand iOS tue l'app ; localisation en arrière-plan ; petit module Swift | lignes « Killing » et « Swift iOS » | ❌ |
-| 3 | **Tests automatisés** (détection d'orage, validation des messages, distances) | « Maintenable » | ✅ 54 tests + CI (D32) |
+| 3 | **Tests automatisés** (détection d'orage, validation des messages, distances) | « Maintenable » | ✅ 59 tests + CI (D32) |
 | 4 | **Back-end cloud** | « back-end cloud » | ✅ déployé (D35) ; iPhone connecté, bascule du boîtier à faire |
 | 5 | **Batterie** : mesurer, puis ajuster le GPS ; boîtier sur batterie | « Usage batterie » | ⚠️ |
 | 6 | **Mise à jour du firmware** : limite assumée, ou OTA | « Mise à jour » | ⚠️ |
-| 7 | **Démo** : déroulé, pitch, vérifications avant de passer | « Présentation en démo live » | ⚠️ démarrage et vérifications en une commande (`scripts/start-demo.sh`) ; déroulé et pitch à écrire |
+| 7 | **Démo** : déroulé, pitch, vérifications avant de passer | « Présentation en démo live » | ⚠️ démarrage et vérifications en une commande (`scripts/start-demo.sh`) ; déroulé et pitch écrits (`demo.md`) ; à répéter |
 | 8 | Sources des seuils ; tests SOS, GPS dehors | crédibilité | ⚠️ |

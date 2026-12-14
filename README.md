@@ -104,6 +104,7 @@ Voir le [mémo des commandes](docs/memo-commandes.md) pour le détail.
 ## Documentation
 
 - [**Explications : comprendre la chaîne et la sécurité**](docs/explications.md)
+- [**Déroulé de la démo**](docs/demo.md)
 - [**Mémo des commandes**](docs/memo-commandes.md)
 - [**Dossier sécurité et RGPD**](docs/securite.md)
 - [Bilan par rapport à la fiche du module](docs/bilan-module.md)
