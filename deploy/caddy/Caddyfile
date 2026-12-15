@@ -1,6 +1,13 @@
 # HTTPS du VPS (D35). Caddy obtient et renouvelle seul un certificat Let's Encrypt :
 # reconnu par tous les téléphones et navigateurs, les proches n'ont rien à installer.
 # Pas de journal d'accès : les adresses contiennent les codes de suivi des proches.
+{
+	# Le port 80 de l'hôte sert au broker des boîtiers (D37) : Caddy ne le reçoit plus.
+	# Le certificat se renouvelle alors par le défi TLS-ALPN, sur le port 443.
+	# Si un client n'envoie pas de nom de serveur (SNI), je présente quand même ce site.
+	default_sni {$PUBLIC_HOST}
+}
+
 {$PUBLIC_HOST} {
 	encode zstd gzip
 	header {
@@ -15,6 +22,18 @@
 	# App et page de suivi → broker (MQTT sur WebSocket).
 	handle /mqtt {
 		reverse_proxy mosquitto:9001
+	}
+
+	# Enrôlement des boîtiers (D37) : l'hébergeur bloque le port 8443, je le fais
+	# passer par ici. Le boîtier vérifie le certificat Let's Encrypt de Caddy, et Caddy
+	# vérifie celui du service avec la CA du projet.
+	handle /v1/enroll* {
+		reverse_proxy https://enroll:8443 {
+			transport http {
+				tls_trust_pool file /etc/caddy/ca.crt
+				tls_server_name {$PUBLIC_HOST}
+			}
+		}
 	}
 
 	# API Historique.

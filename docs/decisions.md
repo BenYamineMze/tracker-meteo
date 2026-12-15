@@ -387,6 +387,20 @@ Il est mis à jour à chaque décision importante.
 - **Vérifié sur iPhone (14/12/2026) :** essai fait par moi sur le vrai téléphone, concluant.
 - **Limites :** si l'utilisateur ferme l'app, elle ne se relance pas seule ; il doit la rouvrir. Le GPS écran éteint consomme de la batterie (à mesurer).
 
+### D37 : le boîtier passe par les ports 443 et 80 du VPS
+
+*Date : 15/12/2026*
+
+- **Problème :** sur le VPS, le boîtier n'arrivait pas à s'enrôler (« service d'enrôlement injoignable »), même par le partage de connexion de l'iPhone. Les ports 8443 (enrôlement) et 8884 (broker) étaient pourtant ouverts dans le pare-feu du serveur.
+- **Diagnostic :** ces deux ports passent vers un autre serveur de test (portquiz.net), donc ni l'iPhone ni le réseau ne les bloquent. Une capture (`tcpdump`) sur la carte réseau du VPS ne voit **aucune** tentative arriver : l'hébergeur filtre en amont et ne laisse entrer que **22, 80 et 443**.
+- **Décision :** je n'attends pas l'école, j'utilise les ports ouverts :
+  - **Enrôlement par le 443 :** Caddy transmet `/v1/enroll*` au service, en HTTPS interne vérifié avec la CA du projet. Le boîtier vérifie le certificat Let's Encrypt de Caddy : `serveur.sh vps` épingle les deux racines **ISRG Root X1 et X2** (prises dans le trousseau de macOS) et règle `ENROLL_PORT 443`.
+  - **Broker des boîtiers sur le 80 :** le port 80 de l'hôte mène au port 8884 de Mosquitto, toujours en **TLS mutuel**. Le service d'enrôlement annonce ce port au boîtier (`M2DFS_MQTT_PUBLIC_PORT`) ; le port interne ne change pas.
+  - **Caddy perd le port 80 :** plus de redirection HTTP → HTTPS (l'app et les liens sont déjà en `https://`). Le certificat se renouvelle par le défi TLS-ALPN, sur le 443.
+- **Ce qui ne change pas :** la clé reste dans le boîtier, l'empreinte est toujours approuvée à la main, le broker exige toujours un certificat client. Seuls les numéros de port changent.
+- **Vérifié par le partage de connexion (15/12/2026) :** l'enrôlement répond sur le 443, le broker accepte la connexion TLS sur le 80 avec la CA du projet, l'API et la page de suivi répondent toujours.
+- **Limite :** du TLS sur le port 80 surprend ; un réseau qui inspecte ce port (proxy d'entreprise) pourrait le couper. Si les ports 8443 et 8884 sont ouverts un jour, revenir à eux ne demande que de changer les ports dans `compose.yml` et `serveur.sh`.
+
 ---
 
 ## Questions ouvertes

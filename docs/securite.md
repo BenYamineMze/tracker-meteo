@@ -26,10 +26,11 @@ Ce dossier décrit **ce qu'on protège**, **contre quoi**, **comment**, ce qui a
 > | Port public du VPS | Usage | Protection |
 > |---|---|---|
 > | 443 | app, API, page de suivi | certificat Let's Encrypt ; compte et mot de passe |
-> | 8884 | broker, boîtiers | mTLS, CA réservée au VPS |
-> | 8443 | enrôlement | noms de boîtiers limités, approbation humaine |
+> | 443 (`/v1/enroll`) | enrôlement des boîtiers | noms de boîtiers limités, approbation humaine |
+> | 80 | broker, boîtiers (MQTT sur TLS) | mTLS, CA réservée au VPS |
 > | 22 | administration | clé SSH seulement, fail2ban |
-> | 80 | renouvellement du certificat | redirigé vers 443 |
+>
+> L'hébergeur bloque tous les autres ports, d'où l'enrôlement derrière Caddy et le broker sur le 80 (D37).
 >
 > Grafana, InfluxDB et la page admin ne sont joignables que par tunnel SSH.
 

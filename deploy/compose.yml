@@ -1,10 +1,13 @@
 # Tracker Météo sur le VPS (D35). Lancé par deploy/deploy.sh, jamais à la main sur le Mac.
 #
-#   Internet ── 80/443 ─▶ caddy ─┬─ /mqtt  ─▶ mosquitto (apps, identifiant + mot de passe)
-#                                ├─ /v1/*  ─▶ api
-#                                └─ le reste : page de suivi (fichiers)
-#   Boîtier  ── 8884 ───▶ mosquitto (certificat client obligatoire)
-#            ── 8443 ───▶ enroll
+#   Internet ── 443 ─▶ caddy ─┬─ /mqtt       ─▶ mosquitto (apps, identifiant + mot de passe)
+#                             ├─ /v1/enroll* ─▶ enroll (boîtiers, D37)
+#                             ├─ /v1/*       ─▶ api
+#                             └─ le reste : page de suivi (fichiers)
+#   Boîtier  ── 80 ──▶ mosquitto:8884 (MQTT sur TLS, certificat client obligatoire)
+#
+# Pourquoi 80 et 443 seulement (D37) : l'hébergeur filtre en amont du VPS et ne laisse
+# entrer que 22, 80 et 443. Le port 80 ne sert donc plus à Caddy, mais au broker.
 #   Par tunnel SSH seulement (127.0.0.1) : Grafana 3001, InfluxDB 8086, page admin 8444.
 #
 # Attention : Docker ouvre lui-même les ports publiés, SANS passer par ufw. C'est donc
@@ -24,10 +27,11 @@ x-python: &python
 services:
   caddy:
     image: caddy:2.10-alpine
-    ports: ["80:80", "443:443"]
+    ports: ["443:443"]
     environment: ["PUBLIC_HOST=${PUBLIC_HOST}"]
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../backend/secure/mosquitto/tls/certs/ca.crt:/etc/caddy/ca.crt:ro   # CA publique du projet
       - ../mobile/dist-web:/srv:ro
       - caddy-data:/data       # certificat Let's Encrypt : à garder entre deux redémarrages
       - caddy-config:/config
@@ -37,7 +41,7 @@ services:
   mosquitto:
     image: eclipse-mosquitto:2.0.20
     entrypoint: ["/bin/sh", "/mosquitto/run.sh"]
-    ports: ["8884:8884"]
+    ports: ["80:8884"]
     volumes:
       - ./mosquitto/run.sh:/mosquitto/run.sh:ro
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
@@ -53,9 +57,10 @@ services:
     user: "10001:10001"
     working_dir: /app/secure/enrollment_service
     command: python enroll.py serve
-    ports: ["8443:8443", "127.0.0.1:8444:8444"]
+    ports: ["127.0.0.1:8444:8444"]   # 8443 n'est plus publié : Caddy le joint en interne
     environment:
       M2DFS_MQTT_HOST: ${PUBLIC_HOST}
+      M2DFS_MQTT_PUBLIC_PORT: "80"
       M2DFS_BROKER_LOCAL: mosquitto
       M2DFS_RELOAD: watch
       M2DFS_ALLOWED_NAMES: ${BOX_NAMES}
@@ -67,7 +72,7 @@ services:
       - ../backend/secure/mosquitto/tls:/app/secure/mosquitto/tls:ro
       - ../state/acl:/app/secure/mosquitto/acl
       - ../state/enroll:/state
-    networks: [back]
+    networks: [front, back]
     depends_on: [mosquitto]
 
   historian:

@@ -60,6 +60,10 @@ CA_PIN = LAB_ROOT / "wokwi" / "ca_pin.h"
 # self_check et le pont admin parlent à 127.0.0.1, à côté du broker.
 MQTT_HOST_DEVICE = os.environ.get("M2DFS_MQTT_HOST", "play.why.noematic.eu")
 MQTT_PORT = 8884
+# [Tracker Météo] Port que j'annonce au boîtier (D37). Sur le VPS, l'hébergeur ne laisse
+# entrer que 22, 80 et 443 : le broker y est publié sur le port 80 de l'hôte. Le port
+# local (MQTT_PORT) ne change pas : self_check et le pont admin parlent toujours à 8884.
+MQTT_PUBLIC_PORT = int(os.environ.get("M2DFS_MQTT_PUBLIC_PORT", MQTT_PORT))
 ENROLL_PORT = 8443
 ADMIN_PORT = 8444
 CONTAINER = "m2dfs-secured-v3"
@@ -198,7 +202,7 @@ def mqtt_bundle(record: dict) -> dict:
         "ca_pem": CA_CERT.read_text(),
         "mqtt": {
             "host": MQTT_HOST_DEVICE,
-            "port": MQTT_PORT,
+            "port": MQTT_PUBLIC_PORT,
             "topics": {
                 "telemetry": f"devices/{device_id}/telemetry",
                 "status": f"devices/{device_id}/status",

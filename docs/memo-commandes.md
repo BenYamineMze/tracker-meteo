@@ -26,7 +26,7 @@ Les services tournent en permanence sur https://vps125300.serveur-vps.net : rien
 
 Connexion directe : `ssh root@vps125300.serveur-vps.net` (par clé seulement : sauvegarder `~/.ssh/id_ed25519`).
 Expo Go utilise le Mac ; pour le VPS : `EXPO_PUBLIC_SERVER_HOST=vps125300.serveur-vps.net npx expo start`.
-Le boîtier doit passer par le partage de connexion : certains réseaux bloquent les ports 8443 et 8884.
+L'hébergeur du VPS ne laisse entrer que 22, 80 et 443 : le boîtier s'enrôle par le 443 et parle au broker par le 80 (D37).
 
 ---
 
