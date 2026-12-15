@@ -65,6 +65,11 @@ int seenNext = 0;
 
 /** Dernier état publié sur T3, pour ne republier qu'en cas de changement. */
 bool statePublished = false;
+// Pendant la réception d'un message (onMqttMessage), je ne publie rien : la bibliothèque
+// attendrait l'accusé de réception du broker sans pouvoir le lire, et resterait bloquée
+// (D39). Je note seulement qu'il faudra publier, et la boucle principale le fait.
+bool inMqttCallback = false;
+bool statePending = false;
 Level publishedLevel = GREEN;
 bool publishedRemote = false;
 String publishedReasons = "";
@@ -216,7 +221,11 @@ void updateState() {
   bool remote;
   String reasons;
   computeState(level, remote, reasons);
-  showLevel(level);
+  showLevel(level);  // les LED changent tout de suite, même pendant une réception
+  if (inMqttCallback) {
+    statePending = true;  // publié par loop(), juste après mqtt.poll()
+    return;
+  }
 
   bool unchanged = statePublished && level == publishedLevel && remote == publishedRemote &&
                    reasons == publishedReasons;
@@ -325,8 +334,10 @@ void onMqttMessage(int size) {
     Serial.println("! Message ignore : ce n'est pas du JSON");
     return;
   }
+  inMqttCallback = true;
   if (topic == TOPIC_THRESHOLDS) handleThresholds(doc);
   else if (topic == TOPIC_CMD) handleCommand(doc);
+  inMqttCallback = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -355,6 +366,10 @@ void connectWifi() {
 void connectMqtt() {
   mqtt.setId(DEVICE_ID);
   mqtt.setKeepAliveInterval(KEEPALIVE_MS);
+  // Attente maximale d'une réponse du broker (CONNACK, accusé d'un envoi QoS 1).
+  // 30 s par défaut : sur une connexion morte, chaque envoi QoS 1 figeait la boucle
+  // 30 s, plus que les 15 s au bout desquelles le broker me coupe (D39).
+  mqtt.setConnectionTimeout(MQTT_TIMEOUT_MS);
   mqtt.setCleanSession(true);
 
   // Last Will : confié au broker DÈS la connexion. S'il me perd sans que je me sois
@@ -472,6 +487,11 @@ void loop() {
   //    et envoie les « ping » du keep-alive.
   mqtt.poll();
   watchDuplicates();
+  // État à publier, noté pendant la réception d'un message (D39).
+  if (statePending) {
+    statePending = false;
+    updateState();
+  }
 
   // 2. (Re)connexion, au plus une tentative toutes les 5 s.
   if ((long)(millis() - lastAttemptAt) >= (long)RETRY_INTERVAL_MS) {

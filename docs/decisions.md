@@ -424,6 +424,19 @@ Il est mis à jour à chaque décision importante.
   - `make vps-deploy` par le nouveau chemin : « API 200, enrôlement 400, page 200, broker TLS ok, 7 services en marche » ;
   - **retour arrière :** j'ai envoyé exprès un Caddyfile cassé. Caddy redémarre en boucle, la vérification voit « API 000, page 000, 6 services », remet la version précédente, puis voit de nouveau « API 200, enrôlement 400, page 200, broker TLS ok, 7 services ». Coupure de la page d'environ une minute ; le boîtier, qui passe par Mosquitto, n'a pas été coupé.
 
+### D39 : le boîtier ne publie plus pendant la réception d'un message
+
+*Date : 15/12/2026*
+
+- **Symptôme :** en revenant sur l'app pendant une sortie, « mesure reçue il y a plusieurs minutes » alors que le boîtier est allumé et connecté. Seul un RESET du boîtier relançait tout.
+- **Diagnostic (journaux du broker) :** « Client box-01 has exceeded timeout, disconnecting » : le broker n'a rien reçu pendant 15 s (1,5 × keep-alive de 10 s), alors que le boîtier mesure toutes les 5 s. Ces coupures suivent de peu une connexion de l'app, ou la reconnexion du boîtier lui-même. Le boîtier met ensuite de 1 à 5 minutes à revenir.
+- **Cause :** quand l'app revient au premier plan pendant une sortie, elle republie le profil de seuils (QoS 1, retained) ; le broker le renvoie aussi au boîtier juste après chaque connexion. Le boîtier le traite dans `onMqttMessage`, qui appelait `updateState()`, donc **publiait l'état en QoS 1 pendant la réception**. Or `endMessage()` d'ArduinoMqttClient 0.1.8 attend l'accusé du broker en rappelant `poll()`, qui ne lit plus rien tant que la réception en cours n'est pas finie : la boucle restait figée jusqu'au délai d'attente (**30 s par défaut**). Plus de mesures, plus de pings : le broker coupait. Ensuite, chaque envoi QoS 1 sur la connexion morte refigeait la boucle 30 s, ce qui retardait la détection de la coupure.
+- **Correction (firmware 0.2.1) :**
+  - pendant la réception, les LED changent tout de suite mais la publication de l'état est seulement notée (`statePending`) ; `loop()` la fait juste après `mqtt.poll()` ;
+  - délai d'attente du broker ramené à 5 s (`MQTT_TIMEOUT_MS`), sous les 15 s au bout desquelles le broker coupe.
+- **Ce qui ne change pas :** les mesures restent en QoS 0, l'état et la présence en QoS 1 retained, le contrat MQTT est le même.
+- **Leçon :** une bibliothèque « simple » peut bloquer en silence. Ce sont les journaux du broker (horodatés) qui ont montré que le boîtier se taisait, et pas l'app.
+
 ---
 
 ## Questions ouvertes

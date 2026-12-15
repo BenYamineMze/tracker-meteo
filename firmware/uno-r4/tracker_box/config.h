@@ -8,7 +8,7 @@
 #define DEVICE_ID "box-01"
 
 // Version du firmware, publiée dans le message `status`.
-#define FIRMWARE_VERSION "0.2.0-uno-r4"
+#define FIRMWARE_VERSION "0.2.1-uno-r4"
 
 // ---------------------------------------------------------------------------
 // Sécurité (décision D22)
@@ -42,6 +42,10 @@ const unsigned long TELEMETRY_INTERVAL_MS = 5000;
 // Keep-alive MQTT : sans nouvelles pendant 1,5 × ce délai, le broker publie
 // mon Last Will. Bas (10 s) pour voir le « hors ligne » arriver vite en démo.
 const unsigned long KEEPALIVE_MS = 10000;
+
+// Attente maximale d'une réponse du broker. Doit rester sous 1,5 × KEEPALIVE_MS (15 s) :
+// sinon la boucle reste figée assez longtemps pour que le broker me coupe (D39).
+const unsigned long MQTT_TIMEOUT_MS = 5000;
 
 // Délai entre deux tentatives de reconnexion (Wi-Fi ou broker).
 const unsigned long RETRY_INTERVAL_MS = 5000;
