@@ -35,6 +35,7 @@ Il est mis à jour à chaque décision importante.
 - **Choix :** MQTT en publication/abonnement.
 - **Pourquoi :** léger, adapté à l'IoT, temps réel, bidirectionnel (mesures montantes, commandes et seuils descendants). Il offre la QoS, les messages retained et le Last Will pour détecter un boîtier hors ligne.
 - **Alternative écartée :** API REST : pas de push serveur → client, pas pensé pour le temps réel.
+- **Mesuré ensuite (D40) :** 45 ms de latence médiane en MQTT contre 2,5 s en moyenne pour une app qui interroge le serveur toutes les 5 s, et 4 fois moins d'octets.
 
 ## D5 — Application mobile : React Native avec Expo, testée dans Expo Go
 *Date : 06/11/2026*
@@ -436,6 +437,33 @@ Il est mis à jour à chaque décision importante.
   - délai d'attente du broker ramené à 5 s (`MQTT_TIMEOUT_MS`), sous les 15 s au bout desquelles le broker coupe.
 - **Ce qui ne change pas :** les mesures restent en QoS 0, l'état et la présence en QoS 1 retained, le contrat MQTT est le même.
 - **Leçon :** une bibliothèque « simple » peut bloquer en silence. Ce sont les journaux du broker (horodatés) qui ont montré que le boîtier se taisait, et pas l'app.
+
+### D40 : MQTT plutôt que HTTP, mesuré sur le serveur en ligne
+
+*Date : 15/12/2026*
+
+- **Question :** D4 choisit MQTT « parce que c'est fait pour le temps réel », sans chiffre. Je compare donc avec ce qu'aurait fait une app en HTTP : interroger le serveur toutes les P secondes (polling).
+- **Méthode :** `make mesure-protocoles` (`scripts/mesure-protocoles.mjs`), depuis le Mac (Wi-Fi), vers le VPS. Le script ouvre deux connexions WSS avec la bibliothèque MQTT de l'app, l'une pour jouer le boîtier et l'autre le téléphone. Il envoie 100 mesures de la même forme que celles du boîtier, en QoS 0 puis en QoS 1, puis attend 65 s sans rien envoyer. Côté HTTP : 100 requêtes HTTPS vers l'API du même serveur avec la connexion gardée ouverte, puis 20 avec une nouvelle connexion à chaque fois. Les octets sont comptés sur la connexion TCP, chiffrement, en-têtes et cadrage compris. Résultats complets dans `docs/mesures/protocoles-2026-12-15-15-16.md`.
+- **Résultats (côté téléphone) :**
+
+  | | MQTT QoS 0 (poussé) | MQTT QoS 1 | HTTP, interrogation toutes les 5 s |
+  |---|---|---|---|
+  | Latence boîtier → app | **45 ms** médiane (p95 142 ms) | 97 ms (p95 362 ms) | 2,5 s en moyenne, 5,1 s au pire (attente + aller-retour de 28 ms) |
+  | Octets par mesure | **128** | 217 (+ l'accusé PUBACK) | 524 par requête, même sans nouveauté |
+  | Octets par heure de sortie | **96 Ko** | — | 368 Ko (connexion gardée), 5,1 Mo (nouvelle connexion à chaque fois : 7,3 Ko de négociation TLS par requête) |
+  | Au repos (rien à envoyer) | **6 Ko par heure** (ping toutes les 30 s) | — | inchangé : 368 Ko par heure |
+
+- **Lecture :**
+  - pour une même fréquence de 5 s, HTTP arrive **environ 50 fois plus tard** et consomme **environ 4 fois plus** pendant une sortie, **60 fois plus** au repos. Pour s'approcher de la latence de MQTT, il faudrait interroger chaque seconde : 1,8 Mo par heure, et toujours une demi-seconde de retard en moyenne ;
+  - **QoS :** la QoS 1 double la latence et coûte 70 % d'octets en plus (l'accusé repart du téléphone). Ça confirme le choix par message : QoS 0 pour les mesures, remplacées 5 s plus tard ; QoS 1 seulement pour l'état, les alertes et les commandes, qu'on ne doit pas perdre (D11, D39) ;
+  - ouvrir une connexion coûte cher dans les deux cas (7,8 Ko et 0,5 s pour MQTT) : MQTT la paie **une fois**, un polling qui laisse la radio se mettre en veille la paierait à chaque requête.
+- **Limites de la mesure :**
+  - un seul réseau (le Wi-Fi du Mac), un seul moment ; en 4G la latence et le coût d'une connexion seraient plus élevés, ce qui avantage encore MQTT ;
+  - le « boîtier » du test passe par WSS comme l'app, alors que le vrai boîtier utilise MQTT sur TLS (port 8883) ;
+  - la réponse HTTP de test (`/v1/health`) est **plus petite** qu'une vraie mesure et sans mot de passe : HTTP est avantagé ;
+  - les octets comptés ne sont pas la batterie : je n'ai pas mesuré la consommation du téléphone ; je m'appuie sur le fait que la radio reste active tant qu'elle émet ou reçoit ;
+  - HTTP/1.1 (client Node) ; HTTP/2 réduirait un peu les en-têtes, sans changer l'attente due au polling.
+- **Ce que j'améliorerais :** refaire la mesure en 4G depuis l'iPhone, et mesurer la batterie sur une sortie d'une heure (MQTT contre polling).
 
 ---
 

@@ -14,9 +14,9 @@ Légende : ✅ fait · ⚠️ partiel ou à argumenter · ❌ pas fait.
 | Attendu | État | Ce qu'on a |
 |---|---|---|
 | **Portable** | ✅ | Une seule base de code React Native / Expo : iPhone et navigateur, testés en vrai. Android non testé. |
-| **Performant** | ⚠️ | Mesures en QoS 0 (rien ne bloque), historique moyenné côté serveur (150 points au plus par courbe), points GPS imprécis écartés. **Rien n'est mesuré** (temps de chargement, mémoire). |
+| **Performant** | ⚠️ | Mesures en QoS 0 (rien ne bloque), historique moyenné côté serveur (150 points au plus par courbe), points GPS imprécis écartés. **Mesuré sur le VPS (D40)** : 45 ms de latence médiane en MQTT contre 2,5 s en interrogeant toutes les 5 s, et 4 fois moins d'octets. Pas mesuré : temps de chargement, mémoire. |
 | **Maintenable** | ✅ | TypeScript strict, ESLint, contextes séparés, code commenté, décisions documentées. **62 tests automatisés** (app et back-end) et **intégration continue** GitHub Actions à chaque envoi (D32). Les tests ont trouvé un vrai bug (fausse alerte orage en montée), corrigé. |
-| **Prod, QoS** | ✅ | QoS choisie par message (0 mesures, 1 alertes et commandes), `retained` pour les états, Last Will, comptes, TLS. |
+| **Prod, QoS** | ✅ | QoS choisie par message (0 mesures, 1 alertes et commandes ; la QoS 1 mesurée deux fois plus lente et 70 % plus lourde, D40), `retained` pour les états, Last Will, comptes, TLS. |
 | **Usage batterie** | ⚠️ | GPS toutes les 10 s ou 10 m, seulement pendant une sortie. Mais haute précision demandée, consommation **non mesurée**, boîtier sur batterie **non testé**. |
 
 ## Dialogue IoT

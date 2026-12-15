@@ -1,0 +1,131 @@
+{
+  "date": "2026-12-15T15:16:32.623Z",
+  "hote": "vps125300.serveur-vps.net",
+  "reseau": "Wi-Fi du Mac",
+  "messages_par_serie": 100,
+  "mqtt": {
+    "connexion": {
+      "ms": 496,
+      "octets": {
+        "sent": 2370,
+        "received": 5413,
+        "total": 7783
+      }
+    },
+    "series": {
+      "qos0": {
+        "recus": 100,
+        "envoyes": 100,
+        "latence_ms": {
+          "n": 100,
+          "min": 27.7,
+          "mediane": 45.5,
+          "moyenne": 68.9,
+          "p95": 141.7,
+          "max": 521.9
+        },
+        "octets_par_mesure": 128,
+        "octets": {
+          "sent": 0,
+          "received": 12846,
+          "total": 12846
+        }
+      },
+      "qos1": {
+        "recus": 100,
+        "envoyes": 100,
+        "latence_ms": {
+          "n": 100,
+          "min": 34.5,
+          "mediane": 96.6,
+          "moyenne": 133.2,
+          "p95": 362.4,
+          "max": 508.7
+        },
+        "octets_par_mesure": 217,
+        "octets": {
+          "sent": 8800,
+          "received": 12892,
+          "total": 21692
+        }
+      }
+    },
+    "repos": {
+      "duree_s": 65,
+      "octets": {
+        "sent": 60,
+        "received": 52,
+        "total": 112
+      },
+      "octets_par_heure": 6203
+    }
+  },
+  "http": {
+    "keep_alive": {
+      "ouverture_octets": {
+        "sent": 1800,
+        "received": 5397,
+        "total": 7197
+      },
+      "duree_ms": {
+        "n": 100,
+        "min": 20.3,
+        "mediane": 27.7,
+        "moyenne": 58.8,
+        "p95": 102.2,
+        "max": 105.1
+      },
+      "octets_par_requete": 524,
+      "octets": {
+        "sent": 13400,
+        "received": 39000,
+        "total": 52400
+      }
+    },
+    "sans_keep_alive": {
+      "duree_ms": {
+        "n": 20,
+        "min": 72.3,
+        "mediane": 105.7,
+        "moyenne": 142.2,
+        "p95": 480.9,
+        "max": 480.9
+      },
+      "octets_par_requete": 7258
+    }
+  },
+  "modele_polling": {
+    "periodes": [
+      {
+        "periode_s": 1,
+        "latence_moyenne_ms": 528,
+        "latence_max_ms": 1102,
+        "octets_par_heure_keep_alive": 1886400,
+        "octets_par_heure_sans_keep_alive": 26128800
+      },
+      {
+        "periode_s": 5,
+        "latence_moyenne_ms": 2528,
+        "latence_max_ms": 5102,
+        "octets_par_heure_keep_alive": 377280,
+        "octets_par_heure_sans_keep_alive": 5225760
+      },
+      {
+        "periode_s": 10,
+        "latence_moyenne_ms": 5028,
+        "latence_max_ms": 10102,
+        "octets_par_heure_keep_alive": 188640,
+        "octets_par_heure_sans_keep_alive": 2612880
+      },
+      {
+        "periode_s": 30,
+        "latence_moyenne_ms": 15028,
+        "latence_max_ms": 30102,
+        "octets_par_heure_keep_alive": 62880,
+        "octets_par_heure_sans_keep_alive": 870960
+      }
+    ],
+    "mqtt_octets_par_heure_actif": 98363,
+    "mqtt_octets_par_heure_repos": 6203
+  }
+}

@@ -11,7 +11,8 @@ APPLE_TEAM_ID ?=
 .DEFAULT_GOAL := help
 .PHONY: help start start-web status links open stop stop-all logs test test-app test-backend \
         install-ios build-android firmware upload monitor box-vps box-mac \
-        vps-deploy vps-cle-ci vps-status vps-tunnel vps-compte vps-comptes-admin vps-approuver vps-revoquer vps-logs
+        vps-deploy vps-cle-ci vps-status vps-tunnel vps-compte vps-comptes-admin vps-approuver vps-revoquer vps-logs \
+        mesure-protocoles
 
 help: ## Affiche cette aide
 	@printf '\nUsage : make <cible>\n\n'
@@ -73,6 +74,9 @@ vps-cle-ci: ## VPS : crée la clé de déploiement de GitHub Actions (une fois, 
 
 vps-status: ## VPS : état des services, du boîtier et du disque
 	@./deploy/vps.sh status
+
+mesure-protocoles: ## VPS : mesure MQTT contre HTTP, latence et octets (D40, environ 3 min)
+	@node scripts/mesure-protocoles.mjs
 
 vps-tunnel: ## VPS : ouvre l'accès à Grafana, InfluxDB et la page admin
 	@./deploy/vps.sh tunnel

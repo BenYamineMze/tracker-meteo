@@ -19,6 +19,7 @@ Les services tournent en permanence sur https://vps125300.serveur-vps.net : rien
 | `make vps-deploy` | envoie la dernière version à la main (d'habitude, la CI le fait seule, D38) |
 | `make vps-compte NOM=mze` | crée ou change un mot de passe (12 caractères au moins) |
 | `make vps-tunnel` | ouvre Grafana (13001), InfluxDB (18086) et la page admin (18444) sur le Mac |
+| `make mesure-protocoles` | mesure MQTT contre HTTP sur le VPS : latence et octets (3 min, mot de passe demandé, D40) |
 | `make vps-comptes-admin` | affiche les comptes d'administration et le jeton |
 | `make vps-approuver EMPREINTE=…` | approuve un boîtier pour 48 h, **après avoir comparé l'empreinte** |
 | `make vps-revoquer` | révoque `box-01` (certificat expiré, perte) |
