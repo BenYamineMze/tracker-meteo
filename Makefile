@@ -11,7 +11,7 @@ APPLE_TEAM_ID ?=
 .DEFAULT_GOAL := help
 .PHONY: help start start-web status links open stop stop-all logs test test-app test-backend \
         install-ios build-android firmware upload monitor box-vps box-mac \
-        vps-deploy vps-status vps-tunnel vps-compte vps-comptes-admin vps-approuver vps-revoquer vps-logs
+        vps-deploy vps-cle-ci vps-status vps-tunnel vps-compte vps-comptes-admin vps-approuver vps-revoquer vps-logs
 
 help: ## Affiche cette aide
 	@printf '\nUsage : make <cible>\n\n'
@@ -65,8 +65,11 @@ build-android: ## Construit l'AAB signé pour le Play Store
 
 # --- Serveur en ligne (VPS, D35) ----------------------------------------------
 
-vps-deploy: ## VPS : envoie la dernière version et redémarre les services
+vps-deploy: ## VPS : envoie la dernière version à la main (sinon la CI le fait, D38)
 	@./deploy/deploy.sh
+
+vps-cle-ci: ## VPS : crée la clé de déploiement de GitHub Actions (une fois, D38)
+	@./deploy/cle-ci.sh
 
 vps-status: ## VPS : état des services, du boîtier et du disque
 	@./deploy/vps.sh status

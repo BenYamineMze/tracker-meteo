@@ -401,6 +401,29 @@ Il est mis à jour à chaque décision importante.
 - **Vérifié par le partage de connexion (15/12/2026) :** l'enrôlement répond sur le 443, le broker accepte la connexion TLS sur le 80 avec la CA du projet, l'API et la page de suivi répondent toujours.
 - **Limite :** du TLS sur le port 80 surprend ; un réseau qui inspecte ce port (proxy d'entreprise) pourrait le couper. Si les ports 8443 et 8884 sont ouverts un jour, revenir à eux ne demande que de changer les ports dans `compose.yml` et `serveur.sh`.
 
+### D38 : déploiement continu du back-end sur le VPS
+
+*Date : 15/12/2026*
+
+- **Avant :** la CI (D32) testait l'app, le back-end et le firmware, mais la mise en ligne restait à la main (`make vps-deploy` depuis mon Mac). Rien n'empêchait d'envoyer une version dont les tests échouent, ni de casser le serveur sans s'en rendre compte.
+- **Décision :** un 4ᵉ job « Mise en ligne sur le VPS » dans `.github/workflows/ci.yml`. Il ne tourne que sur `main`, **après** les trois vérifications, et seulement si elles sont toutes vertes.
+  1. **Archive :** les fichiers suivis par Git (`deploy/fichiers.sh`, la même liste que depuis le Mac) et la page de suivi **exportée par le job mobile** : on déploie exactement ce qui a été testé. Aucun secret dedans.
+  2. **Envoi :** par SSH, avec l'empreinte du serveur fixée (`VPS_KNOWN_HOSTS`) : GitHub refuse de parler à une autre machine.
+  3. **Mise en place (`deploy/receive.sh`, sur le VPS) :** un seul déploiement à la fois (`flock`), sauvegarde de la version en place, copie de la nouvelle, redémarrage (`remote-up.sh`).
+  4. **Vérification (`deploy/sante.sh`) :** par les ports publics et le vrai nom du serveur, donc Caddy et les certificats compris : API 200, enrôlement 400 (empreinte invalide, attendu), page de suivi 200, broker des boîtiers en TLS avec la CA du projet, 7 services en marche. Jusqu'à 90 s d'attente.
+  5. **Retour arrière :** si la vérification échoue, la version précédente est remise et redémarrée, et le job passe au rouge.
+  6. **Contrôle final depuis Internet** par GitHub, et l'environnement `production` garde l'historique des mises en ligne. Sur le VPS, `/opt/tracker/releases/historique` note chaque version (SHA du commit).
+- **Sécurité de la clé :** une clé SSH propre à GitHub (`make vps-cle-ci`), créée sur le Mac, envoyée directement dans les secrets du dépôt puis effacée. Sur le VPS, elle a une **commande forcée** (`restrict,command="sh …/receive.sh"`) : pas de shell, pas de tunnel, elle ne peut que livrer une archive. Le SHA reçu n'est accepté que s'il ne contient que des chiffres hexadécimaux.
+- **Un seul chemin :** `make vps-deploy` passe maintenant aussi par `receive.sh`, avec la même vérification et le même retour arrière. Il reste le plan B si GitHub est en panne.
+- **Ce qui n'est pas déployé automatiquement :** le firmware (il faut un câble USB, le binaire reste un artefact) et l'app iPhone (signée par Xcode). Les secrets du VPS ne sont jamais touchés.
+- **Limites, honnêtement :**
+  - le retour arrière remet les fichiers, pas les données : une future migration de la base InfluxDB devrait se faire à la main ;
+  - la clé tourne en `root` sur le VPS. Un compte dédié devrait de toute façon piloter Docker, ce qui revient presque aux mêmes droits ; la commande forcée est la vraie protection ;
+  - quelqu'un qui pourrait pousser sur `main` pourrait livrer du code sur le serveur : c'est le principe du déploiement continu. Le dépôt est privé et je suis seul à y écrire.
+- **Vérifié (15/12/2026) :**
+  - `make vps-deploy` par le nouveau chemin : « API 200, enrôlement 400, page 200, broker TLS ok, 7 services en marche » ;
+  - **retour arrière :** j'ai envoyé exprès un Caddyfile cassé. Caddy redémarre en boucle, la vérification voit « API 000, page 000, 6 services », remet la version précédente, puis voit de nouveau « API 200, enrôlement 400, page 200, broker TLS ok, 7 services ». Coupure de la page d'environ une minute ; le boîtier, qui passe par Mosquitto, n'a pas été coupé.
+
 ---
 
 ## Questions ouvertes

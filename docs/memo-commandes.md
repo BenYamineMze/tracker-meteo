@@ -16,7 +16,7 @@ Les services tournent en permanence sur https://vps125300.serveur-vps.net : rien
 | Commande | Effet |
 |---|---|
 | `make vps-status` | état des services, boîtiers approuvés, disque |
-| `make vps-deploy` | envoie la dernière version du code et de la page de suivi |
+| `make vps-deploy` | envoie la dernière version à la main (d'habitude, la CI le fait seule, D38) |
 | `make vps-compte NOM=mze` | crée ou change un mot de passe (12 caractères au moins) |
 | `make vps-tunnel` | ouvre Grafana (13001), InfluxDB (18086) et la page admin (18444) sur le Mac |
 | `make vps-comptes-admin` | affiche les comptes d'administration et le jeton |
@@ -276,6 +276,16 @@ gh run view --web                         # ouvrir le dernier passage dans le na
 
 La CI (`.github/workflows/ci.yml`) tourne à chaque `git push`. Sur `main`, les artefacts
 (version web, binaire du firmware) se téléchargent depuis l'onglet **Actions** du dépôt.
+
+**Déploiement continu (D38) :** sur `main`, si les trois vérifications sont vertes, le job
+« Mise en ligne sur le VPS » envoie le back-end et la page de suivi, vérifie que tout répond
+et remet la version précédente sinon. Plus besoin de `make vps-deploy`, qui reste le plan B.
+
+```bash
+make vps-cle-ci                           # une seule fois : clé SSH de déploiement pour GitHub
+gh run watch                              # suivre le passage en cours, déploiement compris
+ssh root@vps125300.serveur-vps.net cat /opt/tracker/releases/historique   # versions mises en ligne
+```
 
 ---
 

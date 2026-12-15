@@ -7,7 +7,10 @@
 # Sur la branche main seulement, les livrables sont gardés 30 jours comme « artefacts »
 # téléchargeables : la version web de l'app et le binaire du firmware.
 #
-# Aucun secret n'est utilisé : pas de mot de passe, pas de certificat, pas de token.
+# Déploiement continu (D38) : sur main, si les trois vérifications sont vertes, un 4e job
+# met le back-end et la page de suivi en ligne sur le VPS, vérifie que tout répond, et
+# remet la version précédente sinon. C'est le seul job qui utilise un secret : une clé
+# SSH qui ne peut lancer QUE le script de réception sur le VPS (commande forcée).
 
 name: CI
 
@@ -20,7 +23,8 @@ on:
 # Un nouvel envoi annule la vérification précédente encore en cours sur la même branche.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Jamais sur main : on n'interrompt pas un déploiement au milieu.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Droits minimaux : la CI ne fait que lire le code.
 permissions:
@@ -106,3 +110,50 @@ jobs:
           name: firmware-uno-r4
           path: build/tracker_box.ino.bin
           retention-days: 30
+
+  deploy:
+    name: Mise en ligne sur le VPS
+    # Seulement après un envoi sur main, et si les trois vérifications sont vertes.
+    needs: [mobile, backend, firmware]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # L'environnement « production » garde l'historique des mises en ligne dans GitHub.
+    environment:
+      name: production
+      url: https://vps125300.serveur-vps.net
+    # Un seul déploiement à la fois ; le suivant attend son tour.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      # La page de suivi exportée par le job mobile : on déploie exactement ce qui a été testé.
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-web
+          path: mobile/dist-web
+      - name: Archive (fichiers suivis par Git + page web, aucun secret)
+        run: |
+          { deploy/fichiers.sh; echo mobile/dist-web; } | tar -czf release.tgz -T -
+          ls -lh release.tgz
+      - name: Envoi, mise en ligne et vérification sur le VPS
+        env:
+          SSH_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$SSH_KEY" ]; then
+            echo "::warning::Secret VPS_DEPLOY_KEY absent : pas de déploiement (voir D38)."
+            exit 0
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          # Empreinte du serveur fixée : on refuse de parler à une autre machine.
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # La clé ne lance que receive.sh ; le SHA du commit lui sert d'étiquette de version.
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            root@vps125300.serveur-vps.net "$GITHUB_SHA" < release.tgz
+      - name: Contrôle depuis Internet
+        run: |
+          curl -fsS --retry 5 --retry-delay 3 https://vps125300.serveur-vps.net/v1/health
+          echo
+          curl -fsS -o /dev/null -w "page de suivi : %{http_code}\n" https://vps125300.serveur-vps.net/
