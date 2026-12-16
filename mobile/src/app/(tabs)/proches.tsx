@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { FollowedPersonCard } from "@/components/FollowedPersonCard";
@@ -12,14 +12,17 @@ import { useShare } from "@/context/ShareContext";
 import { followLink, formatShareCode } from "@/lib/share";
 import type { PositionPolicy } from "@/types/share";
 
-const POLICIES: { value: PositionPolicy; label: string; hint: string }[] = [
-  { value: "never", label: "Jamais", hint: "Tes proches voient ta sortie et tes alertes, jamais ta position." },
+type IconName = ComponentProps<typeof Ionicons>["name"];
+
+const POLICIES: { value: PositionPolicy; label: string; icon: IconName; hint: string }[] = [
+  { value: "never", label: "Jamais", icon: "eye-off-outline", hint: "Tes proches voient ta sortie et tes alertes, jamais ta position." },
   {
     value: "alert",
     label: "En cas d'alerte",
+    icon: "warning-outline",
     hint: "Ta position est envoyée automatiquement dès qu'une alerte orage ou un SOS se déclenche, puis jusqu'à la fin de la sortie.",
   },
-  { value: "always", label: "Toute la sortie", hint: "Tes proches voient ta position pendant toute la sortie." },
+  { value: "always", label: "Toute la sortie", icon: "location-outline", hint: "Tes proches voient ta position pendant toute la sortie." },
 ];
 
 /**
@@ -60,107 +63,106 @@ export default function ProchesScreen() {
       <Text style={styles.title}>Proches</Text>
 
       {/* ------------------------------ Mon partage ------------------------------ */}
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Mon partage</Text>
-        <View style={styles.card}>
-          <Text style={styles.label}>Mon prénom, affiché chez mes proches</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            // Sans prénom, mes proches voient le nom de mon compte.
-            placeholder={username ? `Ton prénom (sinon « ${username} »)` : "Ton prénom"}
-            placeholderTextColor={colors.textMuted}
-            maxLength={40}
-            style={styles.input}
-          />
-
-          <Text style={styles.label}>Mon code de suivi</Text>
-          <Text style={styles.code} selectable>
-            {code ? formatShareCode(code) : "…"}
+      <View style={styles.hero}>
+        <View style={styles.ring} />
+        <Text style={styles.heroCaption}>Ton code de suivi</Text>
+        <Text style={styles.code} selectable>
+          {code ? formatShareCode(code) : "…"}
+        </Text>
+        {link && (
+          <Text style={styles.link} selectable>
+            {link}
           </Text>
-          {link && (
-            <Text style={styles.link} selectable>
-              {link}
-            </Text>
-          )}
+        )}
 
-          <View style={styles.buttons}>
-            <Pressable style={({ pressed }) => [styles.primary, pressed && styles.pressed]} onPress={onShare}>
-              <Ionicons name="share-outline" size={18} color={colors.onInverse} />
-              <Text style={styles.primaryText}>Envoyer le lien</Text>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
-              onPress={() => setConfirmRegenerate(true)}
-            >
-              <Text style={styles.secondaryText}>Nouveau code</Text>
-            </Pressable>
-          </View>
+        <Text style={[styles.heroCaption, { marginTop: spacing.sm }]}>Ton prénom, affiché chez tes proches</Text>
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          // Sans prénom, mes proches voient le nom de mon compte.
+          placeholder={username ? `Ton prénom (sinon « ${username} »)` : "Ton prénom"}
+          placeholderTextColor={colors.textMuted}
+          maxLength={40}
+          style={[styles.input, { backgroundColor: colors.surface }]}
+        />
 
-          {confirmRegenerate && (
-            <View style={styles.confirm}>
-              <Text style={styles.hint}>
-                Tous ceux qui te suivent perdront l&apos;accès. Il faudra leur renvoyer le nouveau lien.
-              </Text>
-              <View style={styles.buttons}>
-                <Pressable
-                  style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
-                  onPress={() => {
-                    regenerateCode();
-                    setConfirmRegenerate(false);
-                  }}
-                >
-                  <Text style={styles.secondaryText}>Confirmer</Text>
-                </Pressable>
-                <Pressable onPress={() => setConfirmRegenerate(false)} hitSlop={8}>
-                  <Text style={styles.cancel}>Annuler</Text>
-                </Pressable>
-              </View>
-            </View>
-          )}
+        <View style={styles.buttons}>
+          <Pressable style={({ pressed }) => [styles.primary, pressed && styles.pressed]} onPress={onShare}>
+            <Ionicons name="share-outline" size={18} color={colors.onInverse} />
+            <Text style={styles.primaryText}>Envoyer le lien</Text>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+            onPress={() => setConfirmRegenerate(true)}
+          >
+            <Text style={styles.secondaryText}>Nouveau code</Text>
+          </Pressable>
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.label}>Qui voit ma position ?</Text>
-          <View style={styles.buttons}>
-            {POLICIES.map(({ value, label }) => {
-              const selected = policy === value;
-              return (
-                <Pressable
-                  key={value}
-                  onPress={() => setPolicy(value)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  style={[styles.chip, selected && styles.chipSelected]}
-                >
-                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={styles.hint}>{POLICIES.find((p) => p.value === policy)?.hint}</Text>
-          {/* Demande d'un proche acceptée (D31) : elle prime sur le réglage jusqu'à la fin de la sortie. */}
-          {positionGranted && (
-            <View style={styles.confirm}>
-              <Text style={styles.hint}>
-                Tu as accepté une demande : ta position est visible par tes proches jusqu&apos;à la fin de
-                cette sortie.
-              </Text>
-              <Pressable style={({ pressed }) => [styles.secondary, pressed && styles.pressed]} onPress={stopGrant}>
-                <Text style={styles.secondaryText}>Arrêter de partager</Text>
+        {confirmRegenerate && (
+          <View style={styles.confirm}>
+            <Text style={styles.hint}>
+              Tous ceux qui te suivent perdront l&apos;accès. Il faudra leur renvoyer le nouveau lien.
+            </Text>
+            <View style={styles.buttons}>
+              <Pressable
+                style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+                onPress={() => {
+                  regenerateCode();
+                  setConfirmRegenerate(false);
+                }}
+              >
+                <Text style={styles.secondaryText}>Confirmer</Text>
+              </Pressable>
+              <Pressable onPress={() => setConfirmRegenerate(false)} hitSlop={8}>
+                <Text style={styles.cancel}>Annuler</Text>
               </Pressable>
             </View>
-          )}
-          <Text style={styles.hint}>
-            Ton adresse n&apos;est jamais partagée : tes proches voient seulement ta distance de la maison.
-            Les boutons SOS et « Tout va bien » sont sur l&apos;écran Sortie.
-          </Text>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Qui voit ma position ?</Text>
+        <View style={styles.policies}>
+          {POLICIES.map(({ value, label, icon }) => {
+            const selected = policy === value;
+            return (
+              <Pressable
+                key={value}
+                onPress={() => setPolicy(value)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                style={[styles.policy, selected && styles.policySelected]}
+              >
+                <Ionicons name={icon} size={22} color={colors.textPrimary} />
+                <Text style={[styles.policyText, selected && styles.policyTextSelected]}>{label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
+        <Text style={styles.hint}>{POLICIES.find((p) => p.value === policy)?.hint}</Text>
+        {/* Demande d'un proche acceptée (D31) : elle prime sur le réglage jusqu'à la fin de la sortie. */}
+        {positionGranted && (
+          <View style={[styles.confirm, { backgroundColor: colors.surface }]}>
+            <Text style={styles.hint}>
+              Tu as accepté une demande : ta position est visible par tes proches jusqu&apos;à la fin de cette
+              sortie.
+            </Text>
+            <Pressable style={({ pressed }) => [styles.secondary, pressed && styles.pressed]} onPress={stopGrant}>
+              <Text style={styles.secondaryText}>Arrêter de partager</Text>
+            </Pressable>
+          </View>
+        )}
+        <Text style={styles.hint}>
+          Ton adresse n&apos;est jamais partagée : tes proches voient seulement ta distance de la maison. Les
+          boutons SOS et « Tout va bien » sont sur l&apos;écran Sortie.
+        </Text>
       </View>
 
       {/* ------------------------- Personnes que je suis ------------------------- */}
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Personnes que je suis</Text>
+        <Text style={styles.sectionTitle}>Personnes que je suis</Text>
         <View style={[styles.card, styles.row]}>
           <TextInput
             value={input}
@@ -217,9 +219,59 @@ const styles = StyleSheet.create({
   section: {
     gap: spacing.sm,
   },
-  sectionLabel: {
+  sectionTitle: {
+    ...typography.heading,
+    color: colors.textPrimary,
+  },
+  hero: {
+    backgroundColor: colors.sky,
+    borderRadius: radius.card + 2,
+    padding: spacing.lg,
+    gap: spacing.xs,
+    overflow: "hidden",
+  },
+  ring: {
+    position: "absolute",
+    right: -50,
+    top: -50,
+    width: 170,
+    height: 170,
+    borderRadius: radius.pill,
+    borderWidth: 22,
+    borderColor: colors.accent,
+    opacity: 0.08,
+  },
+  heroCaption: {
     ...typography.label,
-    color: colors.textSecondary,
+    fontSize: 13,
+    color: colors.skyText,
+  },
+  policies: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  policy: {
+    flex: 1,
+    alignItems: "center",
+    gap: spacing.xs,
+    backgroundColor: colors.surface,
+    borderRadius: radius.tile + 2,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
+  },
+  policySelected: {
+    borderColor: colors.inverse,
+  },
+  policyText: {
+    ...typography.label,
+    fontSize: 13,
+    color: colors.textPrimary,
+    textAlign: "center",
+  },
+  policyTextSelected: {
+    fontWeight: "600",
   },
   card: {
     backgroundColor: colors.surface,
@@ -230,10 +282,6 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-  },
-  label: {
-    ...typography.label,
-    color: colors.textSecondary,
   },
   input: {
     ...typography.body,
@@ -246,7 +294,7 @@ const styles = StyleSheet.create({
   code: {
     ...typography.display,
     fontSize: 30,
-    color: colors.textPrimary,
+    color: colors.skyText,
     letterSpacing: 2,
     fontVariant: ["tabular-nums"],
   },
@@ -276,6 +324,7 @@ const styles = StyleSheet.create({
     color: colors.onInverse,
   },
   secondary: {
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.pill,
@@ -295,23 +344,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tile,
     borderRadius: radius.tile,
     padding: spacing.md,
-  },
-  chip: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.tile,
-  },
-  chipSelected: {
-    backgroundColor: colors.inverse,
-  },
-  chipText: {
-    ...typography.label,
-    fontSize: 13,
-    color: colors.textPrimary,
-  },
-  chipTextSelected: {
-    color: colors.onInverse,
   },
   hint: {
     ...typography.label,

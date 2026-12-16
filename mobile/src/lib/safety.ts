@@ -80,3 +80,67 @@ export function withRemoteAlert(evaluation: Evaluation, state: DeviceState): Eva
     reasons: [...new Set([...state.reasons, ...evaluation.reasons])],
   };
 }
+
+/** Prochaine borne de température que la mesure franchirait, et le niveau qu'elle déclencherait. */
+export type NextLimit = { value: number; level: SafetyLevel };
+
+/**
+ * Borne de température la plus proche qui n'est pas encore franchie,
+ * pour afficher « orange à 25 °C » sur l'accueil.
+ * Je regarde du côté où la mesure est la plus proche d'une borne (chaud ou froid).
+ * Renvoie null si toutes les bornes sont déjà franchies ou absentes.
+ */
+export function nextTempLimit(temp: number, bounds: Bounds): NextLimit | null {
+  const candidates: NextLimit[] = [];
+  // Côté chaud : la première borne au-dessus de la mesure.
+  if (bounds.orange_above !== undefined && temp <= bounds.orange_above) {
+    candidates.push({ value: bounds.orange_above, level: "orange" });
+  } else if (bounds.red_above !== undefined && temp <= bounds.red_above) {
+    candidates.push({ value: bounds.red_above, level: "red" });
+  }
+  // Côté froid : la première borne en dessous de la mesure.
+  if (bounds.orange_below !== undefined && temp >= bounds.orange_below) {
+    candidates.push({ value: bounds.orange_below, level: "orange" });
+  } else if (bounds.red_below !== undefined && temp >= bounds.red_below) {
+    candidates.push({ value: bounds.red_below, level: "red" });
+  }
+  if (candidates.length === 0) return null;
+  return candidates.reduce((best, c) => (Math.abs(c.value - temp) < Math.abs(best.value - temp) ? c : best));
+}
+
+/** Un morceau de la barre des seuils (Réglages, D42). */
+export type Segment = { from: number; to: number; level: SafetyLevel };
+
+/**
+ * Découpe l'échelle d'une grandeur en morceaux rouge / orange / vert, pour dessiner
+ * la barre des seuils. L'échelle déborde un peu de part et d'autre des bornes
+ * (un quart de leur écart, au moins 5 unités) pour que les morceaux extrêmes se voient.
+ */
+export function thresholdSegments(bounds: Bounds): { min: number; max: number; segments: Segment[] } {
+  const marks: { value: number; below: SafetyLevel; above: SafetyLevel }[] = [];
+  if (bounds.red_below !== undefined) marks.push({ value: bounds.red_below, below: "red", above: "orange" });
+  if (bounds.orange_below !== undefined) marks.push({ value: bounds.orange_below, below: "orange", above: "green" });
+  if (bounds.orange_above !== undefined) marks.push({ value: bounds.orange_above, below: "green", above: "orange" });
+  if (bounds.red_above !== undefined) marks.push({ value: bounds.red_above, below: "orange", above: "red" });
+  marks.sort((a, b) => a.value - b.value);
+
+  if (marks.length === 0) return { min: 0, max: 1, segments: [{ from: 0, to: 1, level: "green" }] };
+
+  const low = marks[0].value;
+  const high = marks[marks.length - 1].value;
+  const margin = Math.max((high - low) / 4, 5);
+  const min = low - margin;
+  const max = high + margin;
+
+  // Sans borne basse, tout ce qui est sous la première borne est vert (et inversement).
+  const segments: Segment[] = [];
+  let from = min;
+  let level: SafetyLevel = bounds.red_below !== undefined ? "red" : bounds.orange_below !== undefined ? "orange" : "green";
+  for (const mark of marks) {
+    segments.push({ from, to: mark.value, level });
+    from = mark.value;
+    level = mark.above;
+  }
+  segments.push({ from, to: max, level });
+  return { min, max, segments };
+}

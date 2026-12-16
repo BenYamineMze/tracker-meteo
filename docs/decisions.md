@@ -487,6 +487,26 @@ Il est mis à jour à chaque décision importante.
   - la capture montre ce que voit un espion **sur le chemin**, pas une attaque sur le serveur lui-même.
 - **Ce que j'améliorerais :** limiter les essais de mot de passe sur le broker (plugin ou fail2ban sur ses journaux), publier un `/.well-known/security.txt` (règle 5.2), rejouer le pentest dans la CI après chaque déploiement, en version courte.
 
+### D42 : nouveau design de l'app, l'état de sécurité en grand
+
+*Date : 16/12/2026*
+
+- **Problème :** l'ancien accueil laissait beaucoup de vide (gros titre « Prêt pour ta sortie ? », carte du boîtier très haute) et ne montrait ni la tendance de pression ni les sorties passées.
+- **Méthode :** j'ai d'abord dessiné des maquettes, puis d'autres inspirées d'apps de santé et de sport. J'ai choisi la combinaison « G1 » : la grande carte colorée d'une maquette, avec la structure en raccourcis d'une autre.
+- **Choix :**
+  - en haut, une grande carte dans la couleur PLEINE du niveau (vert, orange, rouge), avec la température en gros, la cause, un conseil et la prochaine borne (« passe au rouge à 30 °C ») ; le choix d'activité se fait dans la carte ;
+  - des raccourcis (Démarrer, Historique, Proches, Boîtier) ;
+  - une carte Pression avec la courbe et la tendance, calculées par la même fonction que la surveillance d'orage (`analyzePressure`, D7) : l'écran et l'alerte ne peuvent pas se contredire ;
+  - deux tuiles (Humidité, Boîtier avec la couleur réelle des LEDs et l'âge de la mesure), puis la dernière sortie (serveur + téléphone, comme l'Historique, D28).
+- **Règle D6 respectée :** la grande carte est la seule surface verte, orange ou rouge ; les tuiles utilisent des teintes bleu et violet.
+- **Même style sur les autres onglets :**
+  - Sortie : le chrono passe dans la grande carte de couleur, tuiles pastel, carte Pression bleue, SOS en rouge plein ;
+  - Historique : grande carte sombre avec les kilomètres des 7 derniers jours en barres, temps total, température moyenne, badge « OK / Vigilance / Alerte » par sortie ;
+  - Proches : le code de suivi dans une carte bleue, le choix « Qui voit ma position ? » en trois cartes à icônes ;
+  - Réglages : le compte en haut, et les seuils dessinés en barre rouge / orange / vert au-dessus des boutons − / +.
+  La logique ne change pas : seule la présentation est refaite (composants communs `Tile` et `IconSquare`).
+- **Testé :** la prochaine borne (`nextTempLimit`), le découpage de la barre des seuils (`thresholdSegments`) et les statistiques de l'historique (`lib/stats.ts`), soit 11 tests de plus ; les écrans vérifiés en version web avec les vraies données du VPS, sauf la sortie en cours.
+
 ---
 
 ## Questions ouvertes

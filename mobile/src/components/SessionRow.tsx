@@ -1,10 +1,14 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { StyleSheet, Text, View } from "react-native";
 
+import { IconSquare } from "@/components/IconSquare";
 import { activities } from "@/constants/activities";
 import { colors, getSafetyColors, radius, spacing, typography } from "@/constants/theme";
 import { formatDistance, formatDuration, formatShortDate } from "@/lib/format";
 import type { SessionSummary } from "@/types/history";
+import type { SafetyLevel } from "@/types/mqtt";
+
+/** Texte court du badge, selon le niveau le plus grave atteint. */
+const badgeLabels: Record<SafetyLevel, string> = { green: "OK", orange: "Vigilance", red: "Alerte" };
 
 type Props = {
   session: SessionSummary;
@@ -15,12 +19,11 @@ export function SessionRow({ session }: Props) {
   const info = activities[session.activity];
   const duration = formatDuration(session.end_ts - session.start_ts);
   const interrupted = session.end_reason === "alert";
+  const safety = getSafetyColors(session.max_level);
 
   return (
     <View style={styles.row}>
-      <View style={styles.icon}>
-        <Ionicons name={info.icon} size={20} color={colors.textPrimary} />
-      </View>
+      <IconSquare icon={info.icon} tone="sky" size={40} />
 
       <View style={styles.texts}>
         <Text style={styles.title} numberOfLines={1}>
@@ -33,8 +36,10 @@ export function SessionRow({ session }: Props) {
       </View>
 
       <View style={styles.right}>
-        {/* Pastille : niveau le plus grave atteint pendant la sortie */}
-        <View style={[styles.dot, { backgroundColor: getSafetyColors(session.max_level).solid }]} />
+        {/* Badge : niveau le plus grave atteint pendant la sortie */}
+        <View style={[styles.badge, { backgroundColor: safety.background }]}>
+          <Text style={[styles.badgeText, { color: safety.text }]}>{badgeLabels[session.max_level]}</Text>
+        </View>
         <Text style={styles.caption}>
           {session.avg_temp_c === null ? "–" : `${Math.round(session.avg_temp_c)}°`}
         </Text>
@@ -52,14 +57,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.tile,
     padding: spacing.md,
   },
-  icon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    backgroundColor: colors.tile,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   texts: {
     flex: 1,
     gap: 2,
@@ -74,12 +71,16 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   right: {
-    alignItems: "center",
+    alignItems: "flex-end",
     gap: spacing.xs,
   },
-  dot: {
-    width: 10,
-    height: 10,
+  badge: {
     borderRadius: radius.pill,
+    paddingVertical: 2,
+    paddingHorizontal: spacing.sm,
+  },
+  badgeText: {
+    ...typography.label,
+    fontWeight: "600",
   },
 });

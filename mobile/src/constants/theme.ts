@@ -23,6 +23,8 @@ type SafetyColors = {
   text: string;
   /** Libellé affiché à l'utilisateur */
   label: string;
+  /** Texte lisible posé sur `solid` (grande carte de l'accueil) */
+  onSolid: string;
 };
 
 export const safety: Record<SafetyLevel, SafetyColors> = {
@@ -31,18 +33,21 @@ export const safety: Record<SafetyLevel, SafetyColors> = {
     background: "#E6F4EA",
     text: "#1E5E30",
     label: "Conditions optimales",
+    onSolid: "#0B2E16",
   },
   orange: {
     solid: "#F29900",
     background: "#FEF3DC",
     text: "#7A4A00",
     label: "Vigilance",
+    onSolid: "#3D2600",
   },
   red: {
     solid: "#D93025",
     background: "#FCE8E6",
     text: "#8C1D18",
     label: "Danger, sortie déconseillée",
+    onSolid: "#FFFFFF",
   },
 };
 
@@ -74,10 +79,30 @@ export const colors = {
   accentBackground: "#E3EDFC",
   accentText: "#173C7A",
 
+  /** Teintes pastel des tuiles de l'accueil (jamais vert, orange ou rouge : D6) */
+  sky: "#E6F1FB",
+  skyText: "#0C447C",
+  violet: "#EEEDFE",
+  violetText: "#3C3489",
+
   /** Éléments sombres : onglet actif, bouton principal */
   inverse: "#16161A",
   onInverse: "#FFFFFF",
 } as const;
+
+/**
+ * Teintes des tuiles et des carrés d'icônes (D42). Aucune n'est verte, orange
+ * ou rouge : ces trois couleurs restent réservées à l'état de sécurité (D6).
+ */
+export type Tone = "sky" | "violet" | "plain" | "grey" | "dark";
+
+export const tones: Record<Tone, { bg: string; fg: string }> = {
+  sky: { bg: colors.sky, fg: colors.skyText },
+  violet: { bg: colors.violet, fg: colors.violetText },
+  plain: { bg: colors.surface, fg: colors.textPrimary },
+  grey: { bg: colors.border, fg: colors.textPrimary },
+  dark: { bg: colors.inverse, fg: colors.onInverse },
+};
 
 // ---------------------------------------------------------------------------
 // Espacements, arrondis, typographie

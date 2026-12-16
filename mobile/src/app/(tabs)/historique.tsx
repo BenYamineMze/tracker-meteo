@@ -3,13 +3,15 @@ import { useCallback, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { MetricTile } from "@/components/MetricTile";
+import { Tile } from "@/components/Tile";
 import { SessionRow } from "@/components/SessionRow";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useMqtt } from "@/context/MqttContext";
 import { useSession } from "@/context/SessionContext";
 import { loadCredentials } from "@/lib/credentials";
+import { formatDuration } from "@/lib/format";
 import { fetchSessions, HistoryError } from "@/lib/historyApi";
+import { averageTemp, kmPerDay, totalDurationS } from "@/lib/stats";
 import type { SessionSummary } from "@/types/history";
 
 type Period = "week" | "month" | "all";
@@ -19,6 +21,16 @@ const periods: { key: Period; label: string }[] = [
   { key: "month", label: "Mois" },
   { key: "all", label: "Tout" },
 ];
+
+/** Titre de la carte de résumé. */
+const periodCaptions: Record<Period, string> = {
+  week: "Cette semaine",
+  month: "Ce mois-ci",
+  all: "Depuis le début",
+};
+
+/** Initiale du jour, indexée par Date.getDay() (0 = dimanche). */
+const dayLetters = ["D", "L", "M", "M", "J", "V", "S"];
 
 /** Nombre de jours couverts par chaque période (`null` = pas de limite). */
 const periodDays: Record<Period, number | null> = { week: 7, month: 30, all: null };
@@ -90,6 +102,10 @@ export default function HistoriqueScreen() {
     .sort((a, b) => b.start_ts - a.start_ts);
 
   const totalKm = sessions.reduce((sum, session) => sum + session.distance_km, 0);
+  const avgTemp = averageTemp(sessions);
+  // Les barres couvrent toujours les 7 derniers jours, quelle que soit la période choisie.
+  const bars = kmPerDay(merged, openedAt);
+  const maxKm = Math.max(...bars.map((bar) => bar.km), 1);
 
   return (
     <FlatList
@@ -135,10 +151,54 @@ export default function HistoriqueScreen() {
 
           {message !== null && <Text style={styles.message}>{message}</Text>}
 
-          <View style={styles.totals}>
-            <MetricTile label="Sorties" icon="flag-outline" value={sessions.length} unit="" />
-            <MetricTile label="Distance" icon="navigate-outline" value={totalKm} unit="km" decimals={1} />
+          {/* Résumé de la période, avec les kilomètres des 7 derniers jours en barres */}
+          <View style={styles.summary}>
+            <View style={styles.summaryHeader}>
+              <Text style={styles.summaryCaption}>{periodCaptions[period]}</Text>
+              <View style={styles.summaryBadge}>
+                <Text style={styles.summaryBadgeText}>
+                  {sessions.length} sortie{sessions.length > 1 ? "s" : ""}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.summaryValue}>
+              {totalKm.toFixed(1).replace(".", ",")}
+              <Text style={styles.summaryUnit}> km</Text>
+            </Text>
+            <View style={styles.bars}>
+              {bars.map((bar, i) => {
+                const today = i === bars.length - 1;
+                return (
+                  <View key={bar.dayTs} style={styles.barColumn}>
+                    <View style={styles.barTrack}>
+                      <View
+                        style={[
+                          styles.bar,
+                          { height: `${Math.max(6, (bar.km / maxKm) * 100)}%` },
+                          (today || bar.km === maxKm) && bar.km > 0 && styles.barStrong,
+                        ]}
+                      />
+                    </View>
+                    <Text style={[styles.barLabel, today && styles.barLabelToday]}>
+                      {dayLetters[new Date(bar.dayTs * 1000).getDay()]}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
           </View>
+
+          <View style={styles.totals}>
+            <Tile label="Temps total" icon="time-outline" value={formatDuration(totalDurationS(sessions))} tone="sky" />
+            <Tile
+              label="Temp. moyenne"
+              icon="thermometer-outline"
+              value={avgTemp === null ? "–" : String(Math.round(avgTemp))}
+              unit={avgTemp === null ? undefined : "°C"}
+              tone="violet"
+            />
+          </View>
+          <Text style={styles.listTitle}>Sorties</Text>
         </View>
       }
       ListEmptyComponent={<Text style={styles.empty}>{loading ? "Chargement…" : "Aucune sortie sur cette période."}</Text>}
@@ -186,7 +246,78 @@ const styles = StyleSheet.create({
   },
   totals: {
     flexDirection: "row",
+    gap: spacing.md,
+  },
+  summary: {
+    backgroundColor: colors.inverse,
+    borderRadius: radius.card + 2,
+    padding: spacing.lg,
+    gap: spacing.xs,
+  },
+  summaryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  summaryCaption: {
+    ...typography.label,
+    fontSize: 14,
+    color: colors.textMuted,
+  },
+  summaryBadge: {
+    backgroundColor: colors.textPrimary,
+    borderWidth: 1,
+    borderColor: colors.textSecondary,
+    borderRadius: radius.pill,
+    paddingVertical: 2,
+    paddingHorizontal: spacing.sm,
+  },
+  summaryBadgeText: {
+    ...typography.label,
+    color: colors.onInverse,
+  },
+  summaryValue: {
+    fontSize: 40,
+    fontWeight: "300",
+    color: colors.onInverse,
+  },
+  summaryUnit: {
+    fontSize: 16,
+  },
+  bars: {
+    flexDirection: "row",
     gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  barColumn: {
+    flex: 1,
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  barTrack: {
+    height: 70,
+    width: "100%",
+    justifyContent: "flex-end",
+  },
+  bar: {
+    width: "100%",
+    borderRadius: 6,
+    backgroundColor: colors.textSecondary,
+  },
+  barStrong: {
+    backgroundColor: colors.sky,
+  },
+  barLabel: {
+    ...typography.label,
+    color: colors.textMuted,
+  },
+  barLabelToday: {
+    color: colors.onInverse,
+    fontWeight: "600",
+  },
+  listTitle: {
+    ...typography.heading,
+    color: colors.textPrimary,
   },
   pressed: {
     opacity: 0.7,

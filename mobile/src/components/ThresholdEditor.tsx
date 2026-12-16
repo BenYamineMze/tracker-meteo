@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, getSafetyColors, radius, spacing, typography } from "@/constants/theme";
-import { isValidBounds } from "@/lib/safety";
+import { isValidBounds, thresholdSegments } from "@/lib/safety";
 import type { Bounds, SafetyLevel } from "@/types/mqtt";
 
 type Props = {
@@ -34,9 +34,34 @@ export function ThresholdEditor({ title, unit, bounds, onChange }: Props) {
     if (isValidBounds(next)) onChange(next);
   };
 
+  const { min, max, segments } = thresholdSegments(bounds);
+
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{title}</Text>
+
+      {/* Barre colorée : on voit d'un coup d'œil où commencent l'orange et le rouge. */}
+      <View>
+        <View style={styles.bar}>
+          {segments.map((segment) => (
+            <View
+              key={`${segment.from}-${segment.level}`}
+              style={{ flex: segment.to - segment.from, backgroundColor: getSafetyColors(segment.level).solid }}
+            />
+          ))}
+        </View>
+        <View style={styles.marks}>
+          {segments.slice(1).map((segment) => (
+            <Text
+              key={segment.from}
+              style={[styles.mark, { left: `${((segment.from - min) / (max - min)) * 100}%` }]}
+            >
+              {segment.from}
+              {unit === "%" ? " %" : "°"}
+            </Text>
+          ))}
+        </View>
+      </View>
       {rows
         // Une borne absente du profil n'est pas contrôlée : on ne l'affiche pas.
         .filter(({ key }) => bounds[key] !== undefined)
@@ -78,6 +103,25 @@ const styles = StyleSheet.create({
   title: {
     ...typography.heading,
     color: colors.textPrimary,
+  },
+  bar: {
+    flexDirection: "row",
+    height: 12,
+    borderRadius: radius.pill,
+    overflow: "hidden",
+  },
+  marks: {
+    height: 18,
+    marginTop: spacing.xs,
+  },
+  mark: {
+    position: "absolute",
+    width: 44,
+    marginLeft: -22,
+    textAlign: "center",
+    ...typography.label,
+    color: colors.textSecondary,
+    fontVariant: ["tabular-nums"],
   },
   row: {
     flexDirection: "row",

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ActivitySelector } from "@/components/ActivitySelector";
+import { IconSquare } from "@/components/IconSquare";
 import { LoginForm } from "@/components/LoginForm";
 import { Screen } from "@/components/Screen";
 import { ThresholdEditor } from "@/components/ThresholdEditor";
@@ -41,9 +42,40 @@ export default function ReglagesScreen() {
     <Screen>
       <Text style={styles.title}>Réglages</Text>
 
+      {/* Compte : accès au broker sécurisé (WSS, identifiant + mot de passe, D24) */}
+      <View style={styles.card}>
+        {username !== null ? (
+          <View style={styles.row}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{username.slice(0, 2).toUpperCase()}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.profileName}>{username}</Text>
+              <Text style={styles.hint}>{connectionLabels[connection]} au serveur</Text>
+            </View>
+            <Pressable
+              style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
+              onPress={() => setCredentials(null)}
+            >
+              <Text style={styles.smallButtonText}>Se déconnecter</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <Text style={styles.cardTitle}>Connexion</Text>
+            <LoginForm />
+          </>
+        )}
+        {username !== null && connectionError !== null && <Text style={styles.error}>{connectionError}</Text>}
+        <Text style={styles.hint}>
+          Le mot de passe est rangé dans le stockage chiffré du téléphone et ne voyage que dans la connexion
+          chiffrée (WSS).
+        </Text>
+      </View>
+
       {/* Seuils */}
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Seuils de sécurité</Text>
+        <Text style={styles.sectionTitle}>Seuils de sécurité</Text>
         <ActivitySelector selected={editing} onSelect={setEditing} />
 
         <ThresholdEditor
@@ -75,10 +107,10 @@ export default function ReglagesScreen() {
 
       {/* Sortie : maison et source de position */}
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Sortie</Text>
+        <Text style={styles.sectionTitle}>Sortie</Text>
         <View style={styles.card}>
           <View style={styles.row}>
-            <Ionicons name="home-outline" size={18} color={colors.textSecondary} />
+            <IconSquare icon="home-outline" tone="sky" size={36} />
             <Text style={styles.rowLabel}>Maison</Text>
             <Text style={styles.rowValue}>{home ? "Définie" : "Non définie"}</Text>
           </View>
@@ -107,7 +139,7 @@ export default function ReglagesScreen() {
 
         <View style={styles.card}>
           <View style={styles.row}>
-            <Ionicons name="navigate-outline" size={18} color={colors.textSecondary} />
+            <IconSquare icon="navigate-outline" tone="violet" size={36} />
             <Text style={styles.rowLabel}>Source de position</Text>
           </View>
           <View style={styles.buttons}>
@@ -137,38 +169,9 @@ export default function ReglagesScreen() {
         </View>
       </View>
 
-      {/* Compte : accès au broker sécurisé (WSS, identifiant + mot de passe, D24) */}
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Compte</Text>
-        <View style={styles.card}>
-          {username !== null ? (
-            <>
-              <View style={styles.row}>
-                <Ionicons name="person-circle-outline" size={18} color={colors.textSecondary} />
-                <Text style={styles.rowLabel}>Connecté en tant que</Text>
-                <Text style={styles.rowValue}>{username}</Text>
-              </View>
-              <Pressable
-                style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
-                onPress={() => setCredentials(null)}
-              >
-                <Text style={styles.smallButtonText}>Se déconnecter</Text>
-              </Pressable>
-            </>
-          ) : (
-            <LoginForm />
-          )}
-          {username !== null && connectionError !== null && <Text style={styles.error}>{connectionError}</Text>}
-          <Text style={styles.hint}>
-            Le mot de passe est rangé dans le stockage chiffré du téléphone et ne voyage que dans la
-            connexion chiffrée (WSS).
-          </Text>
-        </View>
-      </View>
-
       {/* Boîtier */}
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Boîtier</Text>
+        <Text style={styles.sectionTitle}>Boîtier</Text>
         <View style={styles.card}>
           <Row icon="hardware-chip-outline" label="Identifiant" value={DEVICE_ID} />
           <Row icon="server-outline" label="Broker" value={brokerUrl} />
@@ -178,12 +181,12 @@ export default function ReglagesScreen() {
 
       {/* Démonstration */}
       <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Démonstration</Text>
+        <Text style={styles.sectionTitle}>Démonstration</Text>
         <Pressable
           style={({ pressed }) => [styles.card, styles.demoButton, pressed && styles.pressed]}
           onPress={() => router.push("/alerte")}
         >
-          <Ionicons name="thunderstorm-outline" size={20} color={colors.textPrimary} />
+          <IconSquare icon="thunderstorm-outline" tone="grey" size={36} />
           <Text style={styles.demoText}>Voir la dernière alerte</Text>
           <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
         </Pressable>
@@ -207,7 +210,7 @@ type RowProps = {
 function Row({ icon, label, value }: RowProps) {
   return (
     <View style={styles.row}>
-      <Ionicons name={icon} size={18} color={colors.textSecondary} />
+      <IconSquare icon={icon} tone="grey" size={32} />
       <Text style={styles.rowLabel}>{label}</Text>
       <Text style={styles.rowValue}>{value}</Text>
     </View>
@@ -222,9 +225,30 @@ const styles = StyleSheet.create({
   section: {
     gap: spacing.sm,
   },
-  sectionLabel: {
-    ...typography.label,
-    color: colors.textSecondary,
+  sectionTitle: {
+    ...typography.heading,
+    color: colors.textPrimary,
+  },
+  cardTitle: {
+    ...typography.heading,
+    color: colors.textPrimary,
+  },
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accentBackground,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: {
+    ...typography.body,
+    fontWeight: "600",
+    color: colors.accentText,
+  },
+  profileName: {
+    ...typography.heading,
+    color: colors.textPrimary,
   },
   footer: {
     flexDirection: "row",
@@ -249,7 +273,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   rowLabel: {
     ...typography.body,
@@ -259,6 +283,7 @@ const styles = StyleSheet.create({
   rowValue: {
     ...typography.body,
     color: colors.textSecondary,
+    flexShrink: 1,
   },
   demoButton: {
     flexDirection: "row",

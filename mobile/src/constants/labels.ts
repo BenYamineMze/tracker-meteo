@@ -7,3 +7,11 @@ export const reasonLabels: Record<LevelReason, string> = {
   hum_high: "Humidité élevée",
   storm: "Orage probable",
 };
+
+/** Conseil court affiché sous le niveau, pour la cause principale. */
+export const reasonAdvice: Record<LevelReason, string> = {
+  temp_low: "couvre-toi bien",
+  temp_high: "bois avant de partir",
+  hum_high: "ralentis l'effort",
+  storm: "reste à l'abri",
+};

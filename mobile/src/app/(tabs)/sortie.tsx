@@ -3,12 +3,13 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { MetricTile } from "@/components/MetricTile";
+import { IconSquare } from "@/components/IconSquare";
 import { Screen } from "@/components/Screen";
 import { Sparkline } from "@/components/Sparkline";
+import { Tile } from "@/components/Tile";
 import { TrackMap } from "@/components/TrackMap";
 import { activities } from "@/constants/activities";
-import { reasonLabels } from "@/constants/labels";
+import { reasonAdvice, reasonLabels } from "@/constants/labels";
 import { colors, getSafetyColors, radius, spacing, typography } from "@/constants/theme";
 import { useActivity } from "@/context/ActivityContext";
 import { useMqtt } from "@/context/MqttContext";
@@ -35,7 +36,7 @@ export default function SortieScreen() {
       <Screen>
         <Text style={styles.title}>Sortie</Text>
         <View style={styles.empty}>
-          <Ionicons name="map-outline" size={32} color={colors.textSecondary} />
+          <IconSquare icon="map-outline" tone="sky" size={56} />
           <Text style={styles.emptyTitle}>Aucune sortie en cours</Text>
           <Text style={styles.emptyText}>
             Démarre une sortie pour suivre ton parcours, ton retour à la maison et la météo en route.
@@ -138,14 +139,42 @@ function ActiveSortie({ session, positions, home, onEnd, resumedAfterS }: Active
   const trendColor = storm === "green" ? colors.textSecondary : getSafetyColors(storm).solid;
   const warning = getSafetyColors("orange");
 
+  // Grande carte : couleur PLEINE du niveau (D6, D42), ou sombre tant qu'aucune mesure n'est arrivée.
+  const heroBg = current !== null ? safety.solid : colors.inverse;
+  const heroInk = current !== null ? safety.onSolid : colors.onInverse;
+  const mainReason = current?.reasons[0];
+
   return (
     <Screen>
       <View style={styles.header}>
-        <Ionicons name={info.icon} size={20} color={colors.textPrimary} />
+        <IconSquare icon={info.icon} tone="grey" size={36} />
         <Text style={styles.headerText}>{info.label} en cours</Text>
+        {gps.ok && lastFix !== null && locationMode === "gps" && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>GPS ± {lastFix.acc_m} m</Text>
+          </View>
+        )}
       </View>
 
-      <Text style={styles.clock}>{formatClock(now - session.started_ts)}</Text>
+      {/* Chrono et niveau de sécurité dans la même grande carte */}
+      <View style={[styles.hero, { backgroundColor: heroBg }]}>
+        <View style={[styles.ring, { borderColor: heroInk }]} />
+        <Text style={[styles.heroCaption, { color: heroInk }]}>Temps de sortie</Text>
+        <Text style={[styles.clock, { color: heroInk }]}>{formatClock(now - session.started_ts)}</Text>
+        {current !== null ? (
+          <>
+            <Text style={[styles.heroLevel, { color: heroInk }]}>
+              {safety.label}
+              {current.reasons.length > 0 && ` · ${current.reasons.map((r) => reasonLabels[r].toLowerCase()).join(", ")}`}
+            </Text>
+            <Text style={[styles.heroCaption, { color: heroInk }]}>
+              {mainReason !== undefined ? `Conseil : ${reasonAdvice[mainReason]}` : "Bonne sortie"}
+            </Text>
+          </>
+        ) : (
+          <Text style={[styles.heroCaption, { color: heroInk }]}>En attente des mesures du boîtier…</Text>
+        )}
+      </View>
 
       {/* L'app a été fermée en pleine sortie (D36) : le dire, la surveillance a un trou. */}
       {resumedAfterS !== null && (
@@ -153,21 +182,6 @@ function ActiveSortie({ session, positions, home, onEnd, resumedAfterS }: Active
           Sortie reprise : l&apos;app était fermée, rien n&apos;a été surveillé pendant{" "}
           {resumedAfterS < 60 ? "moins d'une minute" : formatDuration(resumedAfterS)}.
         </Text>
-      )}
-
-      {/* Niveau de sécurité actuel, en pastille (neutre tant qu'aucune mesure n'est arrivée) */}
-      {current !== null ? (
-        <View style={[styles.pill, { backgroundColor: safety.background }]}>
-          <View style={[styles.dot, { backgroundColor: safety.solid }]} />
-          <Text style={[styles.pillText, { color: safety.text }]}>
-            {safety.label}
-            {current.reasons.length > 0 && ` · ${current.reasons.map((r) => reasonLabels[r]).join(", ")}`}
-          </Text>
-        </View>
-      ) : (
-        <View style={[styles.pill, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.pillText, { color: colors.textSecondary }]}>En attente des mesures du boîtier…</Text>
-        </View>
       )}
 
       {positions.length > 0 ? (
@@ -178,31 +192,33 @@ function ActiveSortie({ session, positions, home, onEnd, resumedAfterS }: Active
         </View>
       )}
       {/* Explique ce que fait le GPS : sans ça, un cadre vide avec un point ne veut rien dire. */}
-      <View style={styles.row}>
-        <Ionicons
-          name={gps.ok ? "navigate-circle-outline" : "warning-outline"}
-          size={16}
-          color={gps.ok ? colors.textSecondary : getSafetyColors("orange").text}
-        />
-        <Text style={[styles.cardHint, { flex: 1 }, !gps.ok && { color: getSafetyColors("orange").text }]}>
-          {gps.message}
-        </Text>
-      </View>
+      {(!gps.ok || positions.length <= 1 || locationMode === "demo") && (
+        <View style={styles.row}>
+          <Ionicons
+            name={gps.ok ? "navigate-circle-outline" : "warning-outline"}
+            size={16}
+            color={gps.ok ? colors.textSecondary : getSafetyColors("orange").text}
+          />
+          <Text style={[styles.cardHint, { flex: 1 }, !gps.ok && { color: getSafetyColors("orange").text }]}>
+            {gps.message}
+          </Text>
+        </View>
+      )}
 
       <View style={styles.tiles}>
-        <MetricTile label="Distance" icon="navigate-outline" value={distance} unit="km" decimals={2} />
+        <Tile label="Distance" icon="navigate-outline" value={distance.toFixed(2).replace(".", ",")} unit="km" tone="sky" />
         {altitude !== null && (
-          <MetricTile label="Altitude" icon="trending-up-outline" value={altitude} unit="m" />
+          <Tile label="Altitude" icon="trending-up-outline" value={String(Math.round(altitude))} unit="m" tone="violet" />
         )}
         {telemetry !== null && (
-          <MetricTile label="Temp." icon="thermometer-outline" value={telemetry.temp_c} unit="°C" decimals={1} />
+          <Tile label="Temp." icon="thermometer-outline" value={telemetry.temp_c.toFixed(1).replace(".", ",")} unit="°C" />
         )}
       </View>
 
       {/* Retour : heure prévue et maison */}
       <View style={styles.card}>
         <View style={styles.row}>
-          <Ionicons name="time-outline" size={18} color={colors.textSecondary} />
+          <IconSquare icon="time-outline" tone="sky" size={36} />
           {expected === null || lateBy === null ? (
             <Text style={styles.rowText}>Pas d&apos;heure de retour prévue</Text>
           ) : lateBy > 0 ? (
@@ -211,13 +227,14 @@ function ActiveSortie({ session, positions, home, onEnd, resumedAfterS }: Active
               En retard de {formatDuration(lateBy)} (retour prévu à {formatTime(expected)})
             </Text>
           ) : (
-            <Text style={styles.rowText}>
-              Retour prévu à {formatTime(expected)} · dans {formatDuration(-lateBy)}
-            </Text>
+            <View style={styles.rowTexts}>
+              <Text style={styles.rowTitle}>Retour prévu à {formatTime(expected)}</Text>
+              <Text style={styles.cardHint}>dans {formatDuration(-lateBy)}</Text>
+            </View>
           )}
         </View>
         <View style={styles.row}>
-          <Ionicons name="home-outline" size={18} color={colors.textSecondary} />
+          <IconSquare icon="home-outline" tone="violet" size={36} />
           <Text style={styles.rowText}>
             {homeInfo !== null
               ? `Maison à ${homeInfo.distance_km.toFixed(1).replace(".", ",")} km · environ ${formatDuration(homeInfo.eta_min * 60)}`
@@ -228,15 +245,15 @@ function ActiveSortie({ session, positions, home, onEnd, resumedAfterS }: Active
         </View>
       </View>
 
-      <View style={styles.card}>
+      <View style={styles.pressureCard}>
         <View style={styles.cardHeader}>
-          <Text style={styles.cardLabel}>Tendance de pression</Text>
-          <Text style={[styles.cardLabel, { color: trendColor }]}>
+          <Text style={[styles.cardLabel, { color: colors.skyText }]}>Tendance de pression</Text>
+          <Text style={[styles.cardLabel, { color: storm === "green" ? colors.accent : trendColor }]}>
             {pressure.enough ? `${formatSigned(pressure.trend)} hPa/h` : "calcul en cours…"}
           </Text>
         </View>
-        <Sparkline values={pressure.series.map((p) => p.hpa)} color={trendColor} />
-        <Text style={styles.cardHint}>
+        <Sparkline values={pressure.series.map((p) => p.hpa)} color={storm === "green" ? colors.accent : trendColor} />
+        <Text style={[styles.cardHint, { color: colors.skyText }]}>
           {!pressure.enough
             ? "Il faut au moins une minute de mesures pour estimer une tendance."
             : altitude !== null
@@ -256,8 +273,8 @@ function ActiveSortie({ session, positions, home, onEnd, resumedAfterS }: Active
           delayLongPress={1000}
           accessibilityLabel="SOS : maintenir pour prévenir tes proches"
         >
-          <Ionicons name="alert-circle" size={20} color={getSafetyColors("red").text} />
-          <Text style={[styles.sosText, { color: getSafetyColors("red").text }]}>SOS (maintenir)</Text>
+          <Ionicons name="alert-circle" size={20} color={getSafetyColors("red").onSolid} />
+          <Text style={[styles.sosText, { color: getSafetyColors("red").onSolid }]}>SOS (maintenir)</Text>
         </Pressable>
         <Pressable
           style={({ pressed }) => [styles.okButton, pressed && styles.pressed]}
@@ -309,6 +326,7 @@ const styles = StyleSheet.create({
   empty: {
     alignItems: "center",
     gap: spacing.md,
+    marginTop: spacing.xl,
     backgroundColor: colors.surface,
     borderRadius: radius.card,
     padding: spacing.xl,
@@ -327,33 +345,62 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
   },
+  badge: {
+    marginLeft: "auto",
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    paddingVertical: 4,
+    paddingHorizontal: spacing.md,
+  },
+  badgeText: {
+    ...typography.label,
+    color: colors.textSecondary,
+  },
+  hero: {
+    borderRadius: radius.card + 2,
+    padding: spacing.lg,
+    gap: 2,
+    overflow: "hidden",
+  },
+  ring: {
+    position: "absolute",
+    right: -50,
+    bottom: -50,
+    width: 170,
+    height: 170,
+    borderRadius: radius.pill,
+    borderWidth: 22,
+    opacity: 0.1,
+  },
+  heroCaption: {
+    fontSize: 14,
+  },
+  heroLevel: {
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  rowTexts: {
+    flex: 1,
+  },
+  rowTitle: {
+    ...typography.body,
+    fontWeight: "600",
+    color: colors.textPrimary,
+  },
+  pressureCard: {
+    backgroundColor: colors.sky,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
   headerText: {
     ...typography.heading,
     color: colors.textPrimary,
   },
   clock: {
-    ...typography.display,
-    fontSize: 44,
-    color: colors.textPrimary,
+    fontSize: 48,
+    fontWeight: "300",
     fontVariant: ["tabular-nums"], // chiffres de largeur fixe : le chrono ne « tremble » pas
-  },
-  pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: spacing.sm,
-    paddingVertical: spacing.xs + 2,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: radius.pill,
-  },
-  pillText: {
-    ...typography.label,
-    fontSize: 13,
   },
   waitingMap: {
     height: 160,
@@ -404,7 +451,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.xs,
-    backgroundColor: getSafetyColors("red").background,
+    backgroundColor: getSafetyColors("red").solid,
     borderRadius: radius.pill,
     paddingVertical: spacing.md,
   },
