@@ -465,6 +465,28 @@ Il est mis à jour à chaque décision importante.
   - HTTP/1.1 (client Node) ; HTTP/2 réduirait un peu les en-têtes, sans changer l'attente due au polling.
 - **Ce que j'améliorerais :** refaire la mesure en 4G depuis l'iPhone, et mesurer la batterie sur une sortie d'une heure (MQTT contre polling).
 
+### D41 : la sécurité prouvée depuis Internet (pentest, capture, ETSI)
+
+*Date : 15 et 16/12/2026*
+
+- **Pourquoi :** le dossier sécurité décrivait les protections, mais beaucoup de vérifications dataient de l'installation du Mac. Le serveur est maintenant sur Internet : je l'attaque comme le ferait un inconnu, et je garde chaque résultat.
+- **Trois scripts, rejouables :**
+  - `make pentest-vps` : 36 tests depuis Internet (ports, versions TLS, identités, entrées piégées, routes d'administration, force brute, SSH, puis droits du compte « mze ») ;
+  - `make test-acl` : copie jetable du broker (même image 2.0.20, même `acl-app`) pour vérifier ce qui est **livré** ;
+  - `make capture-lab-prod` : un relais entre le client et le broker recopie les octets, comme un espion sur le même Wi-Fi.
+- **Résultats (`docs/mesures/`) :**
+  - pentest : **33/33 conformes**. Seuls 22, 80 et 443 sont ouverts. TLS 1.0 et 1.1 sont refusés. Le port des boîtiers coupe la connexion sans certificat (« certificate required »). Les routes d'administration sont introuvables depuis Internet. Le 6e mauvais mot de passe reçoit un 429. Le SSH n'accepte que les clés. « mze » ne peut ni publier de fausses mesures, ni se déclarer « en ligne » à la place du boîtier, ni commander un autre boîtier ;
+  - **surprise, analysée :** « mze » **obtient** l'abonnement à `#` et à `devices/#`. Mosquitto 2 accepte un abonnement large, puis vérifie les droits **à chaque message livré**. Sur la copie du broker, aucun message de box-02 ni d'un autre topic n'est livré à « mze ». Ce n'est donc pas une fuite, mais une protection placée ailleurs que là où je l'attendais ;
+  - capture : sur le lab du cours (1883), le compte, le mot de passe, le topic et la mesure sont **lisibles** ; sur le VPS, rien n'est lisible, sauf le nom du serveur (SNI) ;
+  - **effet imprévu :** un scan large de 1 041 ports, refait vingt minutes plus tard, a fait bloquer l'adresse du Mac sur **tous** les ports du VPS pendant **environ 10 minutes**. Ni fail2ban ni le pare-feu du VPS n'ont rien enregistré : c'est la protection de l'hébergeur, en amont. Pendant ce temps, le serveur restait joignable en 4G, et le boîtier aussi (il passe par le partage de connexion de l'iPhone). Le scan est désormais limité à 29 ports sensibles ;
+  - ETSI EN 303 645 (`securite.md` § 9) : **7 règles respectées, 6 partielles, 1 non faite** (5.2, signalement des failles).
+- **Limites :**
+  - je teste depuis Internet, sans accès au code du serveur : ce n'est pas un audit complet (pas de revue des dépendances, ni de test de l'app elle-même) ;
+  - la force brute sur le **broker** n'est toujours pas limitée par adresse (L5) : seule l'API bloque ;
+  - le compte « proche » n'a pas été retesté depuis Internet (il l'a été sur un broker de test, D31) ;
+  - la capture montre ce que voit un espion **sur le chemin**, pas une attaque sur le serveur lui-même.
+- **Ce que j'améliorerais :** limiter les essais de mot de passe sur le broker (plugin ou fail2ban sur ses journaux), publier un `/.well-known/security.txt` (règle 5.2), rejouer le pentest dans la CI après chaque déploiement, en version courte.
+
 ---
 
 ## Questions ouvertes

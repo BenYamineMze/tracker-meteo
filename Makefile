@@ -12,7 +12,7 @@ APPLE_TEAM_ID ?=
 .PHONY: help start start-web status links open stop stop-all logs test test-app test-backend \
         install-ios build-android firmware upload monitor box-vps box-mac \
         vps-deploy vps-cle-ci vps-status vps-tunnel vps-compte vps-comptes-admin vps-approuver vps-revoquer vps-logs \
-        mesure-protocoles
+        mesure-protocoles pentest-vps capture-lab-prod test-acl
 
 help: ## Affiche cette aide
 	@printf '\nUsage : make <cible>\n\n'
@@ -77,6 +77,15 @@ vps-status: ## VPS : état des services, du boîtier et du disque
 
 mesure-protocoles: ## VPS : mesure MQTT contre HTTP, latence et octets (D40, environ 3 min)
 	@node scripts/mesure-protocoles.mjs
+
+pentest-vps: ## VPS : test d'intrusion vu d'Internet (D41 ; bloque ton IP 5 min sur l'API ; pas plus d'une fois par heure)
+	@node scripts/pentest-vps.mjs
+
+capture-lab-prod: ## Ce qu'un espion voit : lab du cours en clair contre VPS chiffré (D41)
+	@node scripts/capture-lab-prod.mjs
+
+test-acl: ## Copie du broker : un abonnement à # ne livre rien d'interdit (D41, Docker)
+	@node scripts/test-acl-livraison.mjs
 
 vps-tunnel: ## VPS : ouvre l'accès à Grafana, InfluxDB et la page admin
 	@./deploy/vps.sh tunnel

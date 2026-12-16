@@ -15,6 +15,7 @@ Ce dossier décrit **ce qu'on protège**, **contre quoi**, **comment**, ce qui a
 6. [RGPD](#6-rgpd)
 7. [Procédures](#7-procédures)
 8. [Limites et améliorations](#8-limites-et-améliorations)
+9. [Situation par rapport à la norme ETSI EN 303 645](#9-situation-par-rapport-à-la-norme-etsi-en-303-645)
 
 ---
 
@@ -205,6 +206,10 @@ exactement les mêmes droits partout.
 | Un orange ne remplace pas un rouge actif | firmware (D25) | ✅ |
 | Certificat expiré → plus de connexion, nouvelle approbation nécessaire | boîtier réel (27/11) | ✅ |
 | Démo complète : profil reçu, orage détecté, LED orange puis rouge, sortie terminée sur alerte | boîtier réel + iPhone | ✅ |
+| **Pentest du VPS depuis Internet** (15/12) : seuls 22, 80, 443 ouverts ; TLS 1.0 et 1.1 refusés ; port des boîtiers sans certificat coupé ; MQTT sans compte ou mauvais mot de passe refusé ; routes admin introuvables ; chemin et CSR piégés refusés ; 429 au 6e mauvais mot de passe ; SSH par mot de passe refusé ; « mze » ne peut publier ni fausses mesures, ni faux statut, ni commande pour un autre boîtier | `make pentest-vps` → `docs/mesures/pentest-2026-12-15-15-52.md` | ✅ 33/33 (+ 3 informatifs) |
+| Un abonnement à `#` est accepté par Mosquitto, mais **aucun message interdit n'est livré** (droits vérifiés à chaque message) | copie du broker, même version et mêmes droits : `make test-acl` | ✅ |
+| **Lab contre prod, vu par un espion** : sur le lab du cours, compte, mot de passe, topic et mesure **lisibles** ; sur le VPS, tout est **illisible** (seul le nom du serveur passe en clair) | relais entre client et broker : `make capture-lab-prod` | ✅ |
+| Un scan large et répété bloque l'adresse de l'attaquant sur tous les ports pendant ~10 min (protection de l'hébergeur, en amont du VPS) | constaté pendant le pentest (15/12) | ✅ |
 
 ---
 
@@ -323,3 +328,36 @@ done
 
 Ces limites sont **connues et acceptées** dans le cadre d'un projet de démonstration sur réseau local.
 Aucune ne remet en cause la sécurité du sportif (R4, R14) : le boîtier prévient toujours, même seul.
+
+---
+
+## 9. Situation par rapport à la norme ETSI EN 303 645
+
+La norme européenne **ETSI EN 303 645** fixe le niveau de sécurité de base des objets connectés grand
+public. Elle sert de référence au règlement européen sur la cyber-résilience (CRA) et au label de
+cybersécurité de l'ANSSI. Je reprends ses 13 règles (chapitre 5) et sa règle sur les données
+personnelles (chapitre 6). Pour chacune : ce que fait le projet, et **la preuve qu'on peut montrer**.
+
+Légende : ✅ respecté · ⚠️ partiel · ❌ pas fait.
+
+| Règle | État | Ce que fait le projet | Preuve |
+|---|---|---|---|
+| **5.1** Pas de mot de passe par défaut universel | ✅ | Le boîtier n'a **aucun** mot de passe : il se crée une clé dans sa puce, puis un humain approuve son empreinte (D22, D23). Les comptes des apps sont créés un par un, 12 caractères au moins, hachés (`deploy/compte.py`). | Pentest : WSS sans compte **refusé** ; port des boîtiers sans certificat **coupé** |
+| **5.2** Recevoir les signalements de failles | ❌ | Aucun moyen prévu : projet privé, un seul auteur. | Amélioration : publier un contact dans `/.well-known/security.txt` |
+| **5.3** Tenir le logiciel à jour | ⚠️ | Serveur : chaque envoi sur `main` est testé puis déployé tout seul, avec retour arrière (D38). Boîtier : mise à jour **par câble USB seulement** ; il annonce sa version (`fw`) dans son statut. | CI verte et historique des déploiements (D38). Manque : OTA |
+| **5.4** Ranger les secrets de façon sûre | ⚠️ | Mots de passe hachés (PBKDF2) ; trousseau iOS ; aucun secret dans git ; jetons InfluxDB séparés par service. Mais la clé du boîtier est en clair dans la flash du module Wi-Fi (L1). | `git ls-files` sans secret ; § 4.5 |
+| **5.5** Communiquer de façon sûre | ✅ | TLS partout, TLS mutuel pour les boîtiers, TLS 1.0 et 1.1 refusés. | Pentest (versions TLS) et **capture lab contre prod** : en clair sur le lab, illisible sur le VPS |
+| **5.6** Réduire la surface d'attaque | ✅ | 3 ports ouverts (22, 80, 443) ; Grafana, InfluxDB et page admin par tunnel SSH seulement ; SSH par clé seulement ; conteneurs en lecture seule, sans privilèges. | Pentest : scan des ports, routes admin introuvables, SSH par mot de passe refusé ; un scan répété fait bloquer l'adresse par l'hébergeur |
+| **5.7** Garantir l'intégrité du logiciel | ⚠️ | Serveur : seul GitHub Actions peut déployer, avec une clé limitée à une seule commande (D38). Boîtier : programme **non signé**, pas de démarrage sécurisé sur l'UNO R4. | D38. Amélioration : firmware signé (carte avec secure boot, ex. ESP32-S3) |
+| **5.8** Protéger les données personnelles | ✅ | Position chiffrée en transit, partagée seulement si l'utilisateur l'a choisi (D14), trace effacée après 7 jours, droits par compte. Limite : un proche peut lire tous les partages (L4). | § 4.3, § 6 ; pentest des droits du compte ; `make test-acl` |
+| **5.9** Résister aux pannes | ✅ | Le boîtier calcule sa couleur seul, sans réseau ; Last Will ; reconnexion ; historique séparé du flux direct ; déploiement avec retour arrière. | D39 (journaux du broker), test de retour arrière (D38) |
+| **5.10** Surveiller la télémétrie | ⚠️ | Journaux du broker consultés (ils ont trouvé le bug D39) ; Grafana montre si le boîtier est en ligne ; fail2ban sur SSH. Pas d'alerte automatique en cas d'anomalie. | D39 ; blocage automatique d'une adresse qui scanne (hébergeur, constaté le 15/12) |
+| **5.11** Effacer ses données facilement | ⚠️ | Maison et réglages effaçables dans l'app ; historique effacé tout seul (7 et 30 jours). Effacement immédiat de l'historique : par l'administrateur (§ 7), pas de bouton. | § 6.3, § 7 |
+| **5.12** Installation et maintenance simples | ⚠️ | Enrôlement guidé (empreinte affichée, approbation en une commande). Mais une nouvelle approbation est nécessaire toutes les 48 h au plus (L6). | D22, D23 |
+| **5.13** Valider les données reçues | ✅ | L'app vérifie chaque message MQTT avant de l'utiliser (`mobile/src/lib/validate.ts`, testé) ; l'API et l'enrôlement refusent les identifiants et paramètres piégés. | Tests automatiques ; pentest (chemin piégé, CSR piégé) |
+| **6** Informer sur les données personnelles | ✅ | Politique de confidentialité (`politique-confidentialite.md`) et explications dans l'app au moment utile (§ 6.6). | § 6 |
+
+**Bilan : 7 règles respectées, 6 partielles, 1 non faite**, sur 14. Ce qui manque surtout tient au
+matériel (clé en clair, pas de signature ni d'OTA sur l'UNO R4) et à l'exploitation (signalement des
+failles, alertes automatiques). La certification exigerait aussi des preuves formelles (procédures
+écrites, durée du support) qui dépassent un projet étudiant.

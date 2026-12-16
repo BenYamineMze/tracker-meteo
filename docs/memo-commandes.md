@@ -20,6 +20,9 @@ Les services tournent en permanence sur https://vps125300.serveur-vps.net : rien
 | `make vps-compte NOM=mze` | crée ou change un mot de passe (12 caractères au moins) |
 | `make vps-tunnel` | ouvre Grafana (13001), InfluxDB (18086) et la page admin (18444) sur le Mac |
 | `make mesure-protocoles` | mesure MQTT contre HTTP sur le VPS : latence et octets (3 min, mot de passe demandé, D40) |
+| `make pentest-vps` | test d'intrusion du VPS vu d'Internet (mot de passe demandé ; bloque ton IP 5 min sur l'historique ; une fois par heure au plus, D41) |
+| `make test-acl` | copie jetable du broker : un abonnement à `#` ne livre rien d'interdit (Docker, D41) |
+| `make capture-lab-prod` | ce qu'un espion voit : lab du cours en clair contre VPS chiffré (le lab doit tourner, D41) |
 | `make vps-comptes-admin` | affiche les comptes d'administration et le jeton |
 | `make vps-approuver EMPREINTE=…` | approuve un boîtier pour 48 h, **après avoir comparé l'empreinte** |
 | `make vps-revoquer` | révoque `box-01` (certificat expiré, perte) |
