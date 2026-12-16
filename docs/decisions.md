@@ -507,6 +507,16 @@ Il est mis à jour à chaque décision importante.
   La logique ne change pas : seule la présentation est refaite (composants communs `Tile` et `IconSquare`).
 - **Testé :** la prochaine borne (`nextTempLimit`), le découpage de la barre des seuils (`thresholdSegments`) et les statistiques de l'historique (`lib/stats.ts`), soit 11 tests de plus ; les écrans vérifiés en version web avec les vraies données du VPS, sauf la sortie en cours.
 
+### D43 : un QR code pour suivre une sortie
+
+*Date : 16/12/2026*
+
+- **Problème :** pour suivre une sortie, un proche devait recevoir le lien par message, ou recopier le code. Quand il est à côté de moi (au départ, à la maison), c'est plus long que nécessaire.
+- **Choix :** un bouton « QR code » dans la carte de partage (onglet Proches) affiche le QR code du **lien de suivi**. Le proche le scanne avec l'appareil photo de son téléphone : la page de suivi s'ouvre dans son navigateur, sans compte ni application.
+- **Sécurité :** le QR code contient exactement le même lien que « Envoyer le lien » : rien de plus n'est partagé. « Nouveau code » rend aussi l'ancien QR code inutile.
+- **Bibliothèque :** `react-native-qrcode-svg`, en JavaScript seul ; elle dessine avec `react-native-svg`, déjà présent. Pas de module natif à compiler.
+- **Correction au passage :** l'anneau décoratif des grandes cartes déborde volontairement du coin. Sur le web, toucher un bouton de la carte la faisait défiler de côté pour « montrer » ce débordement. L'anneau est maintenant rangé dans son propre cadre (`HeroRing`).
+
 ---
 
 ## Questions ouvertes

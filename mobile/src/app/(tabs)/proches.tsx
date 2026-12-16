@@ -2,8 +2,10 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState, type ComponentProps } from "react";
 import { Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import QRCode from "react-native-qrcode-svg";
 
 import { FollowedPersonCard } from "@/components/FollowedPersonCard";
+import { HeroRing } from "@/components/HeroRing";
 import { Screen } from "@/components/Screen";
 import { colors, radius, spacing, typography } from "@/constants/theme";
 import { useFollow } from "@/context/FollowContext";
@@ -37,6 +39,7 @@ export default function ProchesScreen() {
   const [input, setInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
+  const [showQr, setShowQr] = useState(false);
 
   const link = code ? followLink(code) : null;
 
@@ -64,7 +67,7 @@ export default function ProchesScreen() {
 
       {/* ------------------------------ Mon partage ------------------------------ */}
       <View style={styles.hero}>
-        <View style={styles.ring} />
+        <HeroRing color={colors.accent} corner="top" opacity={0.08} />
         <Text style={styles.heroCaption}>Ton code de suivi</Text>
         <Text style={styles.code} selectable>
           {code ? formatShareCode(code) : "…"}
@@ -91,6 +94,16 @@ export default function ProchesScreen() {
             <Ionicons name="share-outline" size={18} color={colors.onInverse} />
             <Text style={styles.primaryText}>Envoyer le lien</Text>
           </Pressable>
+          {link && (
+            <Pressable
+              style={({ pressed }) => [styles.secondary, styles.qrButton, pressed && styles.pressed]}
+              onPress={() => setShowQr((shown) => !shown)}
+              accessibilityLabel={showQr ? "Masquer le QR code" : "Afficher le QR code"}
+            >
+              <Ionicons name="qr-code-outline" size={16} color={colors.textPrimary} />
+              <Text style={styles.secondaryText}>QR code</Text>
+            </Pressable>
+          )}
           <Pressable
             style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
             onPress={() => setConfirmRegenerate(true)}
@@ -98,6 +111,18 @@ export default function ProchesScreen() {
             <Text style={styles.secondaryText}>Nouveau code</Text>
           </Pressable>
         </View>
+
+        {/*
+          QR code du lien de suivi : un proche à côté de moi le scanne avec l'appareil
+          photo et la page de suivi s'ouvre, sans rien taper. Il contient le même lien
+          que « Envoyer le lien » : rien de plus n'est partagé.
+        */}
+        {showQr && link && (
+          <View style={styles.qrBox}>
+            <QRCode value={link} size={200} color={colors.textPrimary} backgroundColor={colors.surface} ecl="M" />
+            <Text style={styles.qrHint}>Scanne avec l&apos;appareil photo pour suivre ma sortie</Text>
+          </View>
+        )}
 
         {confirmRegenerate && (
           <View style={styles.confirm}>
@@ -230,16 +255,26 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     overflow: "hidden",
   },
-  ring: {
-    position: "absolute",
-    right: -50,
-    top: -50,
-    width: 170,
-    height: 170,
-    borderRadius: radius.pill,
-    borderWidth: 22,
-    borderColor: colors.accent,
-    opacity: 0.08,
+  qrButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  qrBox: {
+    alignSelf: "center",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    marginTop: spacing.sm,
+  },
+  qrHint: {
+    ...typography.label,
+    fontSize: 13,
+    color: colors.textSecondary,
+    textAlign: "center",
+    maxWidth: 200,
   },
   heroCaption: {
     ...typography.label,

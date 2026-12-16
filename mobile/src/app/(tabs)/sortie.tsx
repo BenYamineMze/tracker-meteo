@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { IconSquare } from "@/components/IconSquare";
+import { HeroRing } from "@/components/HeroRing";
 import { Screen } from "@/components/Screen";
 import { Sparkline } from "@/components/Sparkline";
 import { Tile } from "@/components/Tile";
@@ -158,7 +159,7 @@ function ActiveSortie({ session, positions, home, onEnd, resumedAfterS }: Active
 
       {/* Chrono et niveau de sécurité dans la même grande carte */}
       <View style={[styles.hero, { backgroundColor: heroBg }]}>
-        <View style={[styles.ring, { borderColor: heroInk }]} />
+        <HeroRing color={heroInk} />
         <Text style={[styles.heroCaption, { color: heroInk }]}>Temps de sortie</Text>
         <Text style={[styles.clock, { color: heroInk }]}>{formatClock(now - session.started_ts)}</Text>
         {current !== null ? (
@@ -361,16 +362,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: 2,
     overflow: "hidden",
-  },
-  ring: {
-    position: "absolute",
-    right: -50,
-    bottom: -50,
-    width: 170,
-    height: 170,
-    borderRadius: radius.pill,
-    borderWidth: 22,
-    opacity: 0.1,
   },
   heroCaption: {
     fontSize: 14,

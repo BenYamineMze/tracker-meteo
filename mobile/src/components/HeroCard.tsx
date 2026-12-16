@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { HeroRing } from "@/components/HeroRing";
 import { ACTIVITIES, activities } from "@/constants/activities";
 import { reasonAdvice, reasonLabels } from "@/constants/labels";
 import { colors, getSafetyColors, radius, spacing } from "@/constants/theme";
@@ -50,7 +51,7 @@ export function HeroCard({ activity, evaluation, levels, onSelect, temp, remote 
   return (
     <View style={[styles.card, { backgroundColor: safety.solid }]}>
       {/* Anneau décoratif, dans la couleur du texte très atténuée. */}
-      <View style={[styles.ring, { borderColor: ink }]} />
+      <HeroRing color={ink} />
 
       {/* Choix de l'activité : la carte change de couleur selon l'activité. */}
       <View style={styles.activities}>
@@ -103,16 +104,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: 2,
     overflow: "hidden",
-  },
-  ring: {
-    position: "absolute",
-    right: -50,
-    bottom: -50,
-    width: 170,
-    height: 170,
-    borderRadius: radius.pill,
-    borderWidth: 22,
-    opacity: 0.1,
   },
   activities: {
     flexDirection: "row",
