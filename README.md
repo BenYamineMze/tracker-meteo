@@ -1,116 +1,75 @@
 # Tracker Météo-Activité
 
-Application mobile connectée à un boîtier intelligent (ESP32), destinée aux sportifs d'extérieur (course, randonnée, pêche).
-Le boîtier mesure la météo locale en continu et affiche le niveau de sécurité sur des LEDs (vert, orange, rouge). L'application enregistre les sorties et alerte le sportif si les conditions deviennent dangereuses (orage détecté par une chute de pression, par exemple).
+Un boîtier et une app qui préviennent le sportif d'extérieur (course, randonnée, pêche), et ses
+proches, quand la météo devient dangereuse.
 
-Projet réalisé dans le cadre du module « Applications mobiles et connectées (IoT) » — M2 Développement Full Stack.
+- Le **boîtier** (Arduino UNO R4 WiFi, capteur DHT11, trois LED) mesure la météo sur place et
+  affiche le niveau de sécurité : vert, orange ou rouge.
+- L'**app iPhone** (React Native / Expo) suit la sortie, détecte l'orage à la **chute de la
+  pression** et alerte le sportif.
+- Un **proche** suit la sortie depuis un simple lien web. Il voit que tout va bien, pas où l'on est,
+  sauf si on l'a choisi.
+
+Projet du module « Applications mobiles et connectées (IoT) », M2 Développement Full Stack.
+Auteur : Benyamine Mze Hamadi.
 
 ## Architecture
 
 ```
-Boîtier ESP32 (simulé) ──MQTT──▶ Broker Mosquitto ◀──MQTT/WebSocket──▶ App mobile (React Native / Expo)
-                                        │
-                                        ▼
-                               Base de séries temporelles
+Boîtier UNO R4 ──MQTT + certificat (mTLS)──▶ ┌───────────── VPS ─────────────┐
+                                             │ Broker Mosquitto (ACL)        │
+App iPhone ─────MQTT sur WebSocket (WSS)───▶ │   └─▶ historien ─▶ InfluxDB   │
+Proche (web) ───MQTT sur WebSocket (WSS)───▶ │        API ─── Grafana        │
+                                             └───────────────────────────────┘
 ```
 
-Le détail des flux et des topics MQTT est décrit dans [`docs/architecture.md`](docs/architecture.md).
+Le boîtier et l'app ne se parlent jamais directement : tout passe par le broker. Le détail des
+topics et des messages est dans [`docs/architecture.md`](docs/architecture.md).
+
+## Par où commencer
+
+| Pour comprendre… | Lire |
+|---|---|
+| **toute la chaîne et la sécurité, expliquées simplement** | [`docs/explications.md`](docs/explications.md) |
+| pourquoi chaque choix a été fait (44 décisions datées) | [`docs/decisions.md`](docs/decisions.md) |
+| la sécurité et le RGPD, menace par menace | [`docs/securite.md`](docs/securite.md) |
+| le contrat MQTT (topics, QoS, messages retenus) | [`docs/architecture.md`](docs/architecture.md) |
+| les mesures et les tests d'attaque (résultats bruts) | [`docs/mesures/`](docs/mesures) |
+| le déroulé de la démo | [`docs/demo.md`](docs/demo.md) |
+| la fiche du module, point par point | [`docs/bilan-module.md`](docs/bilan-module.md) |
 
 ## Organisation du dépôt
 
 | Dossier | Contenu |
 |---|---|
-| `firmware/` | Code du boîtier ESP32 et projet de simulation (Wokwi) : lecture des capteurs, publication MQTT, pilotage des LEDs |
-| `mobile/` | Application React Native (Expo) : affichage temps réel, suivi des sorties, alertes |
-| `backend/` | Infrastructure Docker : broker MQTT Mosquitto, puis base de données et services associés |
-| `docs/` | Documentation technique : architecture, journal des décisions, dossier sécurité |
+| [`firmware/uno-r4/`](firmware/uno-r4) | Firmware du vrai boîtier (`tracker_box`), et les petits programmes de prise en main |
+| [`firmware/simulator/`](firmware/simulator) | Faux boîtier en Node.js, pour tester sans matériel |
+| [`mobile/`](mobile) | App iPhone et page de suivi des proches (React Native / Expo, TypeScript) |
+| [`backend/secure/`](backend/secure) | Broker sécurisé et enrôlement des boîtiers par CSR, à partir du lab du cours |
+| [`backend/history/`](backend/history) | Historique : InfluxDB, API et Grafana |
+| [`backend/web/`](backend/web) | Petit serveur HTTPS de la page de suivi, pour la démo sur le Mac |
+| [`deploy/`](deploy) | Mise en ligne sur le VPS (Docker Compose, Caddy) |
+| [`scripts/`](scripts) | Démarrage de la démo, mesures MQTT contre HTTP, tests d'intrusion |
+| [`.github/workflows/`](.github/workflows) | CI : tests de l'app, du back-end, compilation du firmware, puis mise en ligne |
 
-## Démarrage
+## Lancer
 
-### Prérequis
-
-- Docker Desktop
-
-### Lancer le broker MQTT
-
-```bash
-cd backend
-docker compose up -d
-```
-
-Le broker écoute sur deux ports :
-
-| Port | Protocole | Utilisé par |
-|---|---|---|
-| `1883` | MQTT (TCP) | Boîtier ESP32 |
-| `9001` | MQTT sur WebSocket | Application mobile |
-
-Afficher les logs du broker :
+Tout passe par le `Makefile` : `make` affiche la liste des commandes.
 
 ```bash
-docker logs -f m2dfs-mosquitto
+make test                 # toutes les vérifications, comme la CI
+make vps-status           # état du serveur en ligne et du boîtier
+make upload && make monitor   # firmware sur le boîtier, puis son moniteur série
+make install-ios APPLE_TEAM_ID=...   # app sur l'iPhone branché
+make start                # secours : tous les services sur le Mac
 ```
 
-Arrêter le broker :
+Le détail de chaque commande est dans le [mémo des commandes](docs/memo-commandes.md).
 
-```bash
-docker compose down
-```
+Les secrets (clés, mots de passe, certificats) ne sont **jamais** dans le dépôt : ils sont créés
+sur chaque machine (voir `deploy/init-secrets.sh` et les fichiers `*.example.h`).
 
-> ⚠️ La configuration actuelle est **non sécurisée** (accès anonyme, sans TLS). Elle est réservée au développement sur réseau local et sera durcie par la suite (voir `docs/decisions.md`, D3).
+## Autres documents
 
-### Lancer le faux boîtier
-
-Le broker doit tourner. Le simulateur publie des mesures toutes les 5 s et se pilote au clavier (voir [`firmware/simulator/README.md`](firmware/simulator/README.md)).
-
-```bash
-cd firmware/simulator
-npm install      # la première fois seulement
-npm start
-```
-
-### Lancer l'application mobile
-
-```bash
-cd mobile
-npx expo start
-```
-
-L'app se connecte automatiquement au broker qui tourne sur le même Mac (port 9001). Le téléphone et le Mac doivent être sur le même Wi-Fi. En mode tunnel, ou si le broker est ailleurs, indiquer son adresse dans `mobile/.env.local` :
-
-```
-EXPO_PUBLIC_BROKER_URL=ws://192.168.1.20:9001
-```
-
-L'adresse utilisée et l'état de la connexion sont visibles dans l'onglet Réglages.
-
-## Serveur en ligne
-
-Le back-end tourne sur https://vps125300.serveur-vps.net (D35) : `make vps-status`, `make vps-deploy`.
-
-## Démarrer la démo sur le Mac (secours)
-
-```bash
-make            # liste des commandes
-make start      # tous les services du Mac + état de santé
-make status     # état de santé seulement
-make links      # liens web (Grafana, page admin, suivi…)
-make open       # ouvre Grafana et le suivi dans le navigateur
-make stop       # arrêt des services
-```
-
-Voir le [mémo des commandes](docs/memo-commandes.md) pour le détail.
-
-## Documentation
-
-- [**Explications : comprendre la chaîne et la sécurité**](docs/explications.md)
-- [**Diapo de la soutenance**](docs/soutenance.pptx) et [**déroulé de la démo**](docs/demo.md)
-- [**Mémo des commandes**](docs/memo-commandes.md)
-- [**Dossier sécurité et RGPD**](docs/securite.md)
-- [Bilan par rapport à la fiche du module](docs/bilan-module.md)
 - [Publication sur le Play Store](docs/play-store.md) · [Politique de confidentialité](docs/politique-confidentialite.md)
-- [Architecture et contrat MQTT](docs/architecture.md)
-- [Journal des décisions](docs/decisions.md)
-- [Plan de développement](docs/plan.md)
-- [Faux boîtier](firmware/simulator/README.md)
-- [Historique : InfluxDB + Grafana](backend/history/README.md)
+- [Faux boîtier](firmware/simulator/README.md) · [Firmware](firmware/uno-r4/README.md) · [Historique](backend/history/README.md)

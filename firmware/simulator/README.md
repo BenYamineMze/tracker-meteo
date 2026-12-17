@@ -1,11 +1,12 @@
 # Faux boîtier (simulateur)
 
-Script Node.js qui joue le rôle du boîtier ESP32 en attendant le firmware Wokwi.
+Script Node.js qui joue le rôle du boîtier, sans matériel.
 Il respecte le contrat MQTT de [`docs/architecture.md`](../../docs/architecture.md) : l'app ne voit aucune différence avec un vrai boîtier.
 
 ## Lancer
 
-Le broker doit tourner (`cd backend && docker compose up -d`).
+Le broker non sécurisé du cours doit tourner (`docker compose up -d` dans le dossier du lab, hors dépôt :
+c'est le code du prof). Son conteneur s'appelle `m2dfs-mosquitto`.
 
 ```bash
 cd firmware/simulator

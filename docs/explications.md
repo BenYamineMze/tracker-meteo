@@ -72,7 +72,7 @@ flowchart LR
 ### Les outils de développement (à côté de la chaîne « officielle »)
 
 - **Faux boîtier** (`firmware/simulator`, Node.js) : joue le rôle du boîtier sans matériel.
-- **Broker de développement** (`backend/`, ports 1883 / 9001) : **sans aucune sécurité**, pour tester vite.
+- **Broker non sécurisé du cours** (lab du prof, hors dépôt, ports 1883 / 9001) : **sans aucune sécurité**, pour tester vite.
 
 ### À savoir dire
 

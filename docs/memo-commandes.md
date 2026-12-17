@@ -225,7 +225,7 @@ docker exec tracker-influxdb influx query --org "$INFLUX_ORG" --token "$INFLUX_T
 ## 7. Outils de développement (sans matériel)
 
 ```bash
-cd backend && docker compose up -d             # broker de DÉVELOPPEMENT, non sécurisé (1883 / 9001)
+# broker non sécurisé du cours (1883 / 9001) : docker compose up -d dans le dossier du lab, hors dépôt
 cd firmware/simulator && npm start             # faux boîtier sur ce broker
 SCENARIO=storm npm start                       # faux boîtier qui démarre en orage
 ```

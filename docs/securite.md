@@ -68,7 +68,7 @@ flowchart LR
 | `historian.py` | aucun port (client du broker) | enregistre l'historique |
 | API Historique | réseau local (8445 HTTPS) | sert l'historique à l'app |
 
-Hors périmètre : le broker de **développement** (`backend/`, ports 1883 / 9001), volontairement sans
+Hors périmètre : le broker **non sécurisé du cours** (lab du prof, hors dépôt, ports 1883 / 9001), volontairement sans
 sécurité, réservé aux tests sans matériel. Il n'est **jamais** utilisé pour la démo.
 
 ---
