@@ -6,6 +6,7 @@ import { averageSpeedKmh, homeEstimate, trackDistanceKm } from "@/lib/geo";
 import { notify } from "@/lib/notifications";
 import { correctedSeries, hasEnoughHistory, trendHpaPerHour } from "@/lib/pressure";
 import { generateShareCode } from "@/lib/share";
+import { canSharePosition } from "@/lib/sharePolicy";
 import { loadJson, saveJson } from "@/lib/storage";
 import type { Position } from "@/types/mqtt";
 import type {
@@ -130,13 +131,16 @@ export function ShareProvider({ children }: { children: ReactNode }) {
   // ou « en cas d'alerte », jusqu'à la fin de la sortie (D31).
   const positionGranted = session !== null && grantedSessionId === session.session_id;
 
-  /** Position à partager, selon le réglage choisi par l'utilisateur (D14) ou une demande acceptée (D31). */
-  const sharedPosition = (force = false): SharedPosition | null => {
+  /**
+   * Position à partager, selon le réglage (D14) ou une demande acceptée (D31).
+   * `alertNow` : une alerte ou un SOS part EN CE MOMENT (l'état `alertActive` ne sera
+   * à jour qu'au prochain rendu). Il compte comme une alerte, mais ne passe jamais
+   * avant le réglage « jamais » (D44).
+   */
+  const sharedPosition = (alertNow = false): SharedPosition | null => {
     if (!last) return null;
-    if (positionGranted || force || (policy !== "never" && (policy === "always" || alertActive))) {
-      return { lat: last.lat, lon: last.lon, acc_m: last.acc_m, ts: last.ts };
-    }
-    return null;
+    if (!canSharePosition({ policy, granted: positionGranted, alert: alertActive || alertNow })) return null;
+    return { lat: last.lat, lon: last.lon, acc_m: last.acc_m, ts: last.ts };
   };
 
   // Le nom vu par mes proches : mon prénom s'il est renseigné, sinon le nom de mon compte.
@@ -240,7 +244,7 @@ export function ShareProvider({ children }: { children: ReactNode }) {
       type: "storm",
       level: lastAlert.level,
       message: `${displayName} : orage probable. ${lastAlert.message}.`,
-      // En mode « en cas d'alerte », la position est jointe automatiquement.
+      // En mode « en cas d'alerte », la position est jointe automatiquement ; jamais en mode « jamais ».
       position: sharedPosition(true),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

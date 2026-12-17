@@ -517,6 +517,21 @@ Il est mis à jour à chaque décision importante.
 - **Bibliothèque :** `react-native-qrcode-svg`, en JavaScript seul ; elle dessine avec `react-native-svg`, déjà présent. Pas de module natif à compiler.
 - **Correction au passage :** l'anneau décoratif des grandes cartes déborde volontairement du coin. Sur le web, toucher un bouton de la carte la faisait défiler de côté pour « montrer » ce débordement. L'anneau est maintenant rangé dans son propre cadre (`HeroRing`).
 
+### D44 : « Jamais » veut dire jamais (bug de partage de position corrigé)
+
+*Date : 17/12/2026*
+
+- **Problème trouvé en répétition :** réglage « Qui voit ma position ? » sur **Jamais**, orage simulé : le message d'alerte envoyé aux proches contenait quand même ma position.
+- **Cause :** pour l'alerte orage et le SOS, l'app appelait `sharedPosition(true)`. Ce `true` servait à dire « une alerte part maintenant » (l'état « alerte en cours » n'est à jour qu'au rendu suivant), mais il passait **avant** le réglage, y compris « jamais ». Le statut envoyé en continu, lui, respectait bien le réglage.
+- **Correction :** la règle est sortie dans une fonction pure, `canSharePosition` (`mobile/src/lib/sharePolicy.ts`), seul endroit où l'on décide :
+  - une demande de position acceptée à la main pour la sortie (D31) l'emporte : c'est un consentement explicite ;
+  - **jamais** : aucune position, même pendant une alerte ou un SOS ;
+  - **toute la sortie** : toujours ;
+  - **en cas d'alerte** : seulement après une alerte ou un SOS.
+- **Testé :** 4 tests, dont « jamais + alerte = pas de position ».
+- **Portée de la fuite :** le message d'alerte n'est pas conservé par le broker (pas de `retain`) et l'historien n'enregistre pas `share/…`. La position n'a été vue que par une page de suivi ouverte à ce moment-là.
+- **Ce que j'en retiens :** une règle de vie privée ne doit pas être recopiée dans plusieurs appels avec des options qui la contournent ; elle doit vivre dans une seule fonction testée.
+
 ---
 
 ## Questions ouvertes
